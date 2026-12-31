@@ -26,8 +26,6 @@
     const STYLE = `.refreshing {animation: spin 1s infinite linear;}@keyframes spin {0% {transform: rotate(0deg);}100% {transform: rotate(360deg);}}.score-highlight {display: inline-block;background-color: #1d9bf0;color: white;padding: 3px 10px;border-radius: 9999px;margin: 8px 0;font-weight: bold;font-size: 0.9em;}.mobile-tooltip {max-width: 90vw;}.score-description.streaming-tooltip {scroll-behavior: smooth;border-left: 3px solid #1d9bf0;background-color: rgba(25, 30, 35, 0.98);}.score-description.streaming-tooltip::before {content: 'Live';position: absolute;top: 10px;right: 10px;background-color: #1d9bf0;color: white;font-size: 11px;padding: 2px 6px;border-radius: 10px;font-weight: bold;}.score-description::-webkit-scrollbar {width: 8px;}.score-description::-webkit-scrollbar-track {background: rgba(22, 24, 28, 0.1);border-radius: 4px;}.score-description::-webkit-scrollbar-thumb {background: rgba(255, 255, 255, 0.3);border-radius: 4px;border: 1px solid rgba(22, 24, 28, 0.2);}.score-description::-webkit-scrollbar-thumb:hover {background: rgba(255, 255, 255, 0.5);}.score-description.streaming-tooltip p::after {content: '|';display: inline-block;color: #1d9bf0;animation: blink 0.7s infinite;font-weight: bold;margin-left: 2px;}@keyframes blink {0%,100% {opacity: 0;}50% {opacity: 1;}}.streaming-rating {background-color: rgba(33, 150, 243, 0.9) !important;color: white !important;animation: pulse 1.5s infinite alternate;position: relative;}.streaming-rating::after {content: '';position: absolute;top: -2px;right: -2px;width: 6px;height: 6px;background-color: #1d9bf0;border-radius: 50%;animation: blink 0.7s infinite;box-shadow: 0 0 4px #1d9bf0;}.cached-rating {background-color: rgba(76, 175, 80, 0.9) !important;color: white !important;}.rated-rating {background-color: rgba(33, 33, 33, 0.9) !important;color: white !important;}.blacklisted-rating {background-color: rgba(255, 193, 7, 0.9) !important;color: black !important;}.pending-rating {background-color: rgba(255, 152, 0, 0.9) !important;color: white !important;}.manual-rating {background-color: rgba(33, 150, 243, 0.7) !important;color: white !important;border: 2px dashed rgba(33, 150, 243, 0.8) !important;}.blacklisted-author-indicator {background-color: purple !important; color: white !important;}@keyframes pulse {0% {opacity: 0.8;}100% {opacity: 1;}}.error-rating {background-color: rgba(244, 67, 54, 0.9) !important;color: white !important;}#status-indicator {position: fixed;bottom: 20px;right: 20px;background-color: rgba(22, 24, 28, 0.95);color: #e7e9ea;padding: 10px 15px;border-radius: 8px;font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;font-size: 12px;z-index: 9999;display: none;border: 1px solid rgba(255, 255, 255, 0.1);box-shadow: 0 2px 12px rgba(0, 0, 0, 0.4);transform: translateY(100px);transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);}#status-indicator.active {display: block;transform: translateY(0);}.toggle-switch {position: relative;display: inline-block;width: 36px;height: 20px;}.toggle-switch input {opacity: 0;width: 0;height: 0;}.toggle-slider {position: absolute;cursor: pointer;top: 0;left: 0;right: 0;bottom: 0;background-color: rgba(255, 255, 255, 0.2);transition: .3s;border-radius: 34px;}.toggle-slider:before {position: absolute;content: "";height: 16px;width: 16px;left: 2px;bottom: 2px;background-color: white;transition: .3s;border-radius: 50%;}input:checked+.toggle-slider {background-color: #1d9bf0;}input:checked+.toggle-slider:before {transform: translateX(16px);}.toggle-row {display: flex;align-items: center;justify-content: space-between;padding: 8px 10px;margin-bottom: 12px;background-color: rgba(255, 255, 255, 0.05);border-radius: 8px;transition: background-color 0.2s;}.toggle-row:hover {background-color: rgba(255, 255, 255, 0.08);}.toggle-label {font-size: 13px;color: #e7e9ea;}#tweet-filter-container {position: fixed;top: 70px;right: 15px;background-color: rgba(22, 24, 28, 0.95);color: #e7e9ea;padding: 10px 12px;border-radius: 12px;z-index: 9999;font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;font-size: 13px;box-shadow: 0 2px 12px rgba(0, 0, 0, 0.5);display: flex;align-items: center;gap: 10px;border: 1px solid rgba(255, 255, 255, 0.1);transform-origin: top right;transition: transform 0.5s cubic-bezier(0.68, -0.55, 0.265, 1.55), opacity 0.5s ease-in-out;opacity: 1;transform: scale(1) translateX(0);visibility: visible;}#tweet-filter-container.hidden {opacity: 0;transform: scale(0.8) translateX(50px);visibility: hidden;}.close-button {background: none;border: none;color: #e7e9ea;font-size: 16px;cursor: pointer;padding: 0;width: 28px;height: 28px;display: flex;align-items: center;justify-content: center;opacity: 0.8;transition: opacity 0.2s;border-radius: 50%;min-width: 28px;min-height: 28px;-webkit-tap-highlight-color: transparent;touch-action: manipulation;user-select: none;z-index: 30;}.close-button:hover {opacity: 1;background-color: rgba(255, 255, 255, 0.1);}.hidden {display: none !important;}#tweet-filter-container.hidden,#settings-container.hidden {display: flex !important;}.toggle-button {position: fixed;right: 15px;background-color: rgba(22, 24, 28, 0.95);color: #e7e9ea;padding: 8px 12px;border-radius: 8px;cursor: pointer;font-size: 12px;z-index: 9999;border: 1px solid rgba(255, 255, 255, 0.1);box-shadow: 0 2px 12px rgba(0, 0, 0, 0.5);font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;display: flex;align-items: center;gap: 6px;transition: all 0.2s ease;}.toggle-button:hover {background-color: rgba(29, 155, 240, 0.2);}#filter-toggle {top: 70px;}#settings-toggle {top: 120px;}#tweet-filter-container label {margin: 0;font-weight: bold;}.tweet-filter-stats-badge {position: fixed;bottom: 50px;right: 20px;background-color: rgba(29, 155, 240, 0.9);color: white;padding: 5px 10px;border-radius: 15px;font-size: 12px;z-index: 9999;box-shadow: 0 2px 5px rgba(0,0,0,0.2);transition: opacity 0.3s;cursor: pointer;display: flex;align-items: center;}#tweet-filter-slider {cursor: pointer;width: 120px;vertical-align: middle;-webkit-appearance: none;appearance: none;height: 6px;border-radius: 3px;background: linear-gradient(to right,#FF0000 0%,#FF8800 calc(var(--slider-percent, 50%) * 0.166),#FFFF00 calc(var(--slider-percent, 50%) * 0.333),#00FF00 calc(var(--slider-percent, 50%) * 0.5),#00FFFF calc(var(--slider-percent, 50%) * 0.666),#0000FF calc(var(--slider-percent, 50%) * 0.833),#800080 var(--slider-percent, 50%),#DEE2E6 var(--slider-percent, 50%),#DEE2E6 100%);}#tweet-filter-slider::-webkit-slider-thumb {-webkit-appearance: none;appearance: none;width: 16px;height: 16px;border-radius: 50%;background: #1d9bf0;cursor: pointer;border: 2px solid white;box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);transition: transform 0.1s;}#tweet-filter-slider::-webkit-slider-thumb:hover {transform: scale(1.2);}#tweet-filter-slider::-moz-range-thumb {width: 16px;height: 16px;border-radius: 50%;background: #1d9bf0;cursor: pointer;border: 2px solid white;box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);transition: transform 0.1s;}#tweet-filter-slider::-moz-range-thumb:hover {transform: scale(1.2);}#tweet-filter-value {min-width: 20px;text-align: center;font-weight: bold;background-color: rgba(255, 255, 255, 0.1);padding: 2px 5px;border-radius: 4px;}#settings-container {position: fixed;top: 70px;right: 15px;background: linear-gradient(180deg, rgba(22, 26, 31, 0.97), rgba(16, 18, 22, 0.97));color: #e7e9ea;padding: 0;border-radius: 18px;z-index: 9999;font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;font-size: 13px;box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55);display: flex;flex-direction: column;width: min(92vw, 420px);max-width: 420px;max-height: 88vh;overflow: hidden;border: 1px solid rgba(130, 178, 219, 0.24);line-height: 1.3;backdrop-filter: blur(12px);transform-origin: top right;transition: transform 0.5s cubic-bezier(0.68, -0.55, 0.265, 1.55),opacity 0.5s ease-in-out;opacity: 1;transform: scale(1) translateX(0);visibility: visible;}#settings-container.hidden {opacity: 0;transform: scale(0.8) translateX(50px);visibility: hidden;}.settings-header {padding: 14px 16px;border-bottom: 1px solid rgba(120, 167, 210, 0.2);display: flex;justify-content: space-between;align-items: center;position: sticky;top: 0;background: linear-gradient(180deg, rgba(28, 34, 40, 0.98), rgba(23, 27, 33, 0.96));z-index: 20;border-radius: 18px 18px 0 0;}.settings-title {font-weight: 700;font-size: 16px;letter-spacing: 0.2px;color: #f1f5f9;}.settings-content {overflow-y: auto;max-height: calc(88vh - 118px);padding: 0 0 14px;}.settings-content::-webkit-scrollbar {width: 6px;}.settings-content::-webkit-scrollbar-track {background: rgba(255, 255, 255, 0.05);border-radius: 3px;}.settings-content::-webkit-scrollbar-thumb {background: rgba(255, 255, 255, 0.2);border-radius: 3px;}.settings-content::-webkit-scrollbar-thumb:hover {background: rgba(255, 255, 255, 0.3);}.tab-navigation {display: flex;border-bottom: 1px solid rgba(120, 167, 210, 0.18);position: sticky;top: 0;background: rgba(20, 24, 29, 0.95);z-index: 10;padding: 12px 14px 10px;gap: 10px;}.tab-button {padding: 8px 12px;background: rgba(255, 255, 255, 0.04);border: 1px solid transparent;color: #d7e2ec;font-weight: 600;cursor: pointer;border-radius: 10px;transition: all 0.2s ease;font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;font-size: 13px;flex: 1;text-align: center;}.tab-button:hover {background-color: rgba(85, 157, 218, 0.14);border-color: rgba(85, 157, 218, 0.3);}.tab-button.active {color: #79c1ff;background-color: rgba(45, 152, 237, 0.2);border-color: rgba(82, 178, 255, 0.5);box-shadow: inset 0 0 0 1px rgba(37, 131, 204, 0.25);}.tab-content {display: none;animation: fadeIn 0.3s ease;padding: 16px 16px 8px;}@keyframes fadeIn {from {opacity: 0;}to {opacity: 1;}}.tab-content.active {display: block;}.select-container {position: relative;margin-bottom: 12px;}.select-container .search-field {position: sticky;top: 0;background-color: rgba(24, 29, 35, 0.98);padding: 8px;border-bottom: 1px solid rgba(120, 167, 210, 0.2);z-index: 1;}.select-container .search-input {width: 100%;padding: 9px 10px;border-radius: 8px;border: 1px solid rgba(137, 178, 214, 0.28);background-color: rgba(33, 39, 46, 0.92);color: #e7e9ea;font-size: 12.5px;transition: border-color 0.2s;}.select-container .search-input:focus {border-color: #1d9bf0;outline: none;}.custom-select {position: relative;display: inline-block;width: 100%;}.select-selected {background: linear-gradient(180deg, rgba(40, 47, 56, 0.95), rgba(32, 38, 45, 0.95));color: #e7e9ea;padding: 10px 12px;min-height: 40px;border: 1px solid rgba(137, 178, 214, 0.35);border-radius: 10px;cursor: pointer;user-select: none;display: flex;justify-content: space-between;align-items: center;font-size: 13px;transition: border-color 0.2s;}.select-selected:hover {border-color: rgba(255, 255, 255, 0.4);}.select-selected:after {content: "";width: 8px;height: 8px;border: 2px solid #e7e9ea;border-width: 0 2px 2px 0;display: inline-block;transform: rotate(45deg);margin-left: 10px;transition: transform 0.2s;}.select-selected.select-arrow-active:after {transform: rotate(-135deg);}.select-items {position: absolute;background-color: rgba(28, 34, 41, 0.99);top: 100%;left: 0;right: 0;z-index: 99;max-height: 300px;overflow-y: auto;border: 1px solid rgba(120, 167, 210, 0.28);border-radius: 10px;margin-top: 6px;box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);display: none;}.select-items div {color: #e7e9ea;padding: 10px 12px;cursor: pointer;user-select: none;transition: background-color 0.2s;border-bottom: 1px solid rgba(120, 167, 210, 0.09);font-size: 12.5px;}.select-items div:hover {background-color: rgba(29, 155, 240, 0.1);}.select-items div.same-as-selected {background-color: rgba(29, 155, 240, 0.2);}.select-items::-webkit-scrollbar {width: 6px;}.select-items::-webkit-scrollbar-track {background: rgba(255, 255, 255, 0.05);}.select-items::-webkit-scrollbar-thumb {background: rgba(255, 255, 255, 0.2);border-radius: 3px;}.select-items::-webkit-scrollbar-thumb:hover {background: rgba(255, 255, 255, 0.3);}#openrouter-api-key,#user-instructions {width: 100%;padding: 10px 12px;border-radius: 8px;border: 1px solid rgba(255, 255, 255, 0.2);margin-bottom: 12px;background-color: rgba(39, 44, 48, 0.95);color: #e7e9ea;font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;font-size: 13px;transition: border-color 0.2s;}#openrouter-api-key:focus,#user-instructions:focus {border-color: #1d9bf0;outline: none;}#user-instructions {height: 120px;resize: vertical;}.parameter-row {display: flex;align-items: center;margin-bottom: 12px;gap: 8px;padding: 6px;border-radius: 8px;transition: background-color 0.2s;}.parameter-row:hover {background-color: rgba(255, 255, 255, 0.05);}.parameter-label {flex: 1;font-size: 13px;color: #e7e9ea;}.parameter-control {flex: 1.5;display: flex;align-items: center;gap: 8px;}.parameter-value {min-width: 28px;text-align: center;background-color: rgba(255, 255, 255, 0.1);padding: 3px 5px;border-radius: 4px;font-size: 12px;}.parameter-slider {flex: 1;-webkit-appearance: none;height: 4px;border-radius: 4px;background: rgba(255, 255, 255, 0.2);outline: none;cursor: pointer;}.parameter-slider::-webkit-slider-thumb {-webkit-appearance: none;appearance: none;width: 14px;height: 14px;border-radius: 50%;background: #1d9bf0;cursor: pointer;transition: transform 0.1s;}.parameter-slider::-webkit-slider-thumb:hover {transform: scale(1.2);}.section-title {font-weight: 700;margin-top: 18px;margin-bottom: 8px;color: #f3f6fa;display: flex;align-items: center;gap: 6px;font-size: 14px;}.section-title:first-child {margin-top: 0;}.section-description {font-size: 12.5px;margin-bottom: 10px;color: rgba(225, 233, 241, 0.82);line-height: 1.45;}.section-title a {color: #1d9bf0;text-decoration: none;background-color: rgba(255, 255, 255, 0.1);padding: 3px 6px;border-radius: 6px;transition: all 0.2s ease;}.section-title a:hover {background-color: rgba(29, 155, 240, 0.2);text-decoration: underline;}.advanced-options {margin-top: 8px;margin-bottom: 15px;border: 1px solid rgba(120, 167, 210, 0.2);border-radius: 12px;padding: 12px 12px 10px;background: rgba(255, 255, 255, 0.04);overflow: hidden;}.advanced-toggle {display: flex;justify-content: space-between;align-items: center;cursor: pointer;margin-bottom: 5px;}.advanced-toggle-title {font-weight: 700;font-size: 13px;color: #dce7f2;}.advanced-toggle-icon {transition: transform 0.3s;}.advanced-toggle-icon.expanded {transform: rotate(180deg);}.advanced-content {max-height: 0;overflow: hidden;transition: max-height 0.3s ease-in-out;}.advanced-content.expanded {max-height: none;}#instructions-history-content.expanded {max-height: none !important;}#instructions-history .instructions-list {max-height: 400px;overflow-y: auto;margin-bottom: 10px;}.handle-list {margin-top: 10px;max-height: 120px;overflow-y: auto;border: 1px solid rgba(255, 255, 255, 0.1);border-radius: 8px;padding: 5px;}.handle-item {display: flex;align-items: center;justify-content: space-between;padding: 6px 10px;border-bottom: 1px solid rgba(255, 255, 255, 0.05);border-radius: 4px;transition: background-color 0.2s;}.handle-item:hover {background-color: rgba(255, 255, 255, 0.05);}.handle-item:last-child {border-bottom: none;}.handle-text {font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;font-size: 12px;}.remove-handle {background: none;border: none;color: #ff5c5c;cursor: pointer;font-size: 14px;padding: 0 3px;opacity: 0.7;transition: opacity 0.2s;}.remove-handle:hover {opacity: 1;}.add-handle-btn {background-color: #1d9bf0;color: white;border: none;border-radius: 6px;padding: 7px 10px;cursor: pointer;font-weight: bold;font-size: 12px;margin-left: 5px;transition: background-color 0.2s;}.add-handle-btn:hover {background-color: #1a8cd8;}.settings-button {background-color: #1d9bf0;color: white;border: none;border-radius: 8px;padding: 10px 14px;cursor: pointer;font-weight: bold;transition: background-color 0.2s;font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;margin-top: 8px;width: 100%;font-size: 13px;}.settings-button:hover {background-color: #1a8cd8;}.settings-button.secondary {background-color: rgba(255, 255, 255, 0.1);}.settings-button.secondary:hover {background-color: rgba(255, 255, 255, 0.15);}.settings-button.danger {background-color: #ff5c5c;}.settings-button.danger:hover {background-color: #e53935;}.button-row {display: flex;gap: 8px;margin-top: 10px;}.button-row .settings-button {margin-top: 0;}.stats-container {background-color: rgba(255, 255, 255, 0.05);padding: 10px;border-radius: 8px;margin-bottom: 15px;}.stats-row {display: flex;justify-content: space-between;padding: 5px 0;border-bottom: 1px solid rgba(255, 255, 255, 0.1);}.stats-row:last-child {border-bottom: none;}.stats-label {font-size: 12px;opacity: 0.8;}.stats-value {font-weight: bold;}.score-indicator {position: absolute;top: 10px;right: 10.5%;background-color: rgba(22, 24, 28, 0.9);color: #e7e9ea;padding: 4px 10px;border-radius: 8px;font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;font-size: 14px;font-weight: bold;z-index: 100;cursor: pointer;border: 1px solid rgba(255, 255, 255, 0.1);min-width: 20px;text-align: center;box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);transition: transform 0.15s ease;}.score-indicator:hover {transform: scale(1.05);}.score-indicator.mobile-indicator {position: absolute !important;bottom: 3% !important;right: 10px !important;top: auto !important;}.score-description {display: flex;flex-direction: column;background-color: rgba(22, 24, 28, 0.95);color: #e7e9ea;padding: 0;border-radius: 12px;box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;font-size: 16px;line-height: 1.5;z-index: 99999999;position: absolute;width: 600px !important;max-width: 85vw !important;max-height: 70vh;border: 1px solid rgba(255, 255, 255, 0.1);word-wrap: break-word;box-sizing: border-box !important;}.tooltip-scrollable-content {flex-grow: 1;overflow-y: auto;min-height: 0;padding: 10px 20px;padding-right: 25px;padding-bottom: 120px;line-height: 1.55;}.tooltip-scrollable-content::-webkit-scrollbar {width: 8px;}.tooltip-scrollable-content::-webkit-scrollbar-track {background: rgba(22, 24, 28, 0.1);border-radius: 4px;}.tooltip-scrollable-content::-webkit-scrollbar-thumb {background: rgba(255, 255, 255, 0.3);border-radius: 4px;border: 1px solid rgba(22, 24, 28, 0.2);}.tooltip-scrollable-content::-webkit-scrollbar-thumb:hover {background: rgba(255, 255, 255, 0.5);}.score-description.pinned {border: 2px solid #1d9bf0 !important;}.tooltip-controls {display: flex !important;justify-content: flex-end !important;position: relative !important;margin: 0 !important;top: 0 !important;background-color: rgba(39, 44, 48, 0.95) !important;padding: 12px 15px !important;z-index: 2 !important;border-top-left-radius: 12px !important;border-top-right-radius: 12px !important;border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;backdrop-filter: blur(5px) !important;flex-shrink: 0;}.tooltip-pin-button,.tooltip-copy-button,.tooltip-export-button {background: none !important;border: none !important;color: #8899a6 !important;cursor: pointer !important;font-size: 16px !important;padding: 4px 8px !important;margin-left: 8px !important;border-radius: 4px !important;transition: all 0.2s !important;}.tooltip-pin-button:hover,.tooltip-copy-button:hover,.tooltip-export-button:hover {background-color: rgba(29, 155, 240, 0.1) !important;color: #1d9bf0 !important;}.tooltip-pin-button:active,.tooltip-copy-button:active,.tooltip-export-button:active {transform: scale(0.95) !important;}.tooltip-rate-button {background: none !important;border: none !important;color: #8899a6 !important;cursor: pointer !important;font-size: 16px !important;padding: 4px 8px !important;margin-left: 8px !important;border-radius: 4px !important;transition: all 0.2s !important;}.tooltip-rate-button:hover {background-color: rgba(255, 193, 7, 0.1) !important;color: #ffc107 !important;}.tooltip-rate-button:active {transform: scale(0.95) !important;}.reasoning-text {font-size: 14px !important;line-height: 1.4 !important;color: #ccc !important;margin: 0 !important;padding: 5px !important;}.scroll-to-bottom-button {position: absolute;bottom: 100px;left: 0;right: 0;width: 100%;background-color: rgba(29, 155, 240, 0.9);color: white;text-align: center;padding: 8px 0;cursor: pointer;font-weight: bold;border-top: 1px solid rgba(255, 255, 255, 0.2);z-index: 100;transition: background-color 0.2s;flex-shrink: 0;}.scroll-to-bottom-button:hover {background-color: rgba(29, 155, 240, 1);}.tooltip-bottom-spacer {height: 10px;}.reasoning-dropdown {margin-top: 15px !important;border-top: 1px solid rgba(255, 255, 255, 0.1) !important;padding-top: 10px !important;}.reasoning-toggle {display: flex !important;align-items: center !important;color: #1d9bf0 !important;cursor: pointer !important;font-weight: bold !important;padding: 5px !important;user-select: none !important;}.reasoning-toggle:hover {background-color: rgba(29, 155, 240, 0.1) !important;border-radius: 4px !important;}.reasoning-arrow {display: inline-block !important;margin-right: 5px !important;transition: transform 0.2s ease !important;}.reasoning-content {max-height: 0 !important;overflow: hidden !important;transition: max-height 0.3s ease-out, padding 0.3s ease-out !important;background-color: rgba(0, 0, 0, 0.15) !important;border-radius: 5px !important;margin-top: 5px !important;padding: 0 !important;}.reasoning-dropdown.expanded .reasoning-content {max-height: 350px !important;overflow-y: auto !important;padding: 10px !important;}.reasoning-dropdown.expanded .reasoning-arrow {transform: rotate(90deg) !important;}.reasoning-text {font-size: 14px !important;line-height: 1.4 !important;color: #ccc !important;margin: 0 !important;padding: 5px !important;}@media (max-width: 600px) {.score-indicator {position: absolute !important;bottom: 3% !important;right: 10px !important;top: auto !important;}.score-description {position: fixed !important;width: 100% !important;max-width: 100% !important;top: 5vh !important;bottom: 5vh !important;left: 0 !important;right: 0 !important;margin: 0 !important;padding: 0 !important;box-sizing: border-box !important;overflow: hidden !important;overflow-x: hidden !important;-webkit-overflow-scrolling: touch !important;overscroll-behavior: contain !important;transform: translateZ(0) !important;border-radius: 16px 16px 0 0 !important;}.tooltip-scrollable-content {padding: 10px 15px;padding-bottom: 140px;}.tooltip-custom-question-container {position: relative;width: 100%;box-sizing: border-box;}.reasoning-dropdown.expanded .reasoning-content {max-height: 200px !important;}.close-button {width: 32px;height: 32px;min-width: 32px;min-height: 32px;font-size: 18px;padding: 8px;margin: -4px;}.settings-header .close-button {position: relative;right: 0;}.tooltip-close-button {font-size: 22px !important;width: 32px !important;height: 32px !important;}.tooltip-controls {padding-right: 40px !important;}#filter-toggle {opacity: 0.3;}#settings-toggle {opacity: 0.3;}}.sort-container {margin: 10px 0;padding: 10px;display: flex;flex-direction: column;align-items: stretch;gap: 8px;border: 1px solid rgba(120, 167, 210, 0.16);border-radius: 10px;background: rgba(255, 255, 255, 0.03);}.sort-container label {font-size: 12px;color: #cfd9e3;font-weight: 600;white-space: normal;display: flex;align-items: center;gap: 8px;}.sort-container .controls-group {display: grid;grid-template-columns: minmax(0, 1fr) auto;gap: 8px;align-items: center;}.sort-container select {width: 100%;min-height: 34px;padding: 6px 10px;border-radius: 8px;border: 1px solid rgba(137, 178, 214, 0.28);background-color: rgba(36, 42, 50, 0.95);color: #e7e9ea;font-size: 12.5px;cursor: pointer;}.sort-container select:hover {border-color: #1d9bf0;}.sort-container select:focus {outline: none;border-color: #1d9bf0;box-shadow: 0 0 0 2px rgba(29, 155, 240, 0.2);}.sort-toggle {min-height: 34px;min-width: 94px;padding: 6px 10px;border-radius: 8px;border: 1px solid rgba(137, 178, 214, 0.32);background-color: rgba(36, 42, 50, 0.95);color: #e7e9ea;font-size: 12px;font-weight: 600;cursor: pointer;transition: all 0.2s ease;}.sort-toggle:hover {border-color: #1d9bf0;background-color: rgba(29, 155, 240, 0.1);}.sort-toggle.active {background-color: rgba(29, 155, 240, 0.2);border-color: #1d9bf0;}.sort-container select option {background-color: rgba(39, 44, 48, 0.95);color: #e7e9ea;}.sort-container label input[type="checkbox"] {width: 14px;height: 14px;margin: 0;accent-color: #1d9bf0;}@media (min-width: 601px) {#settings-container {width: min(430px, 90vw);max-width: 430px;}}#handle-input {flex: 1;padding: 8px 12px;border-radius: 8px;border: 1px solid rgba(255, 255, 255, 0.2);background-color: rgba(39, 44, 48, 0.95);color: #e7e9ea;font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;font-size: 14px;transition: border-color 0.2s;min-width: 200px;}#handle-input:focus {outline: none;border-color: #1d9bf0;box-shadow: 0 0 0 2px rgba(29, 155, 240, 0.2);}#handle-input::placeholder {color: rgba(231, 233, 234, 0.5);}.handle-input-container {display: flex;gap: 8px;align-items: center;margin-bottom: 10px;padding: 5px;border-radius: 8px;background-color: rgba(255, 255, 255, 0.03);}.add-handle-btn {background-color: #1d9bf0;color: white;border: none;border-radius: 8px;padding: 8px 16px;cursor: pointer;font-weight: bold;font-size: 14px;transition: background-color 0.2s;white-space: nowrap;}.add-handle-btn:hover {background-color: #1a8cd8;}.instructions-list {margin-top: 10px;max-height: 200px;overflow-y: auto;border: 1px solid rgba(255, 255, 255, 0.1);border-radius: 8px;padding: 5px;}.instruction-item {display: flex;align-items: center;justify-content: space-between;padding: 8px 10px;border-bottom: 1px solid rgba(255, 255, 255, 0.05);border-radius: 4px;transition: background-color 0.2s;}.instruction-item:hover {background-color: rgba(255, 255, 255, 0.05);}.instruction-item:last-child {border-bottom: none;}.instruction-text {font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;font-size: 12px;flex: 1;margin-right: 10px;}.instruction-buttons {display: flex;gap: 5px;}.use-instruction {background: none;border: none;color: #1d9bf0;cursor: pointer;font-size: 12px;padding: 3px 8px;border-radius: 4px;transition: all 0.2s;}.use-instruction:hover {background-color: rgba(29, 155, 240, 0.1);}.remove-instruction {background: none;border: none;color: #ff5c5c;cursor: pointer;font-size: 14px;padding: 0 3px;opacity: 0.7;transition: opacity 0.2s;border-radius: 4px;}.remove-instruction:hover {opacity: 1;background-color: rgba(255, 92, 92, 0.1);}.tweet-filtered {display: none !important;visibility: hidden !important;opacity: 0 !important;pointer-events: none !important;position: absolute !important;z-index: -9999 !important;height: 0 !important;width: 0 !important;margin: 0 !important;padding: 0 !important;overflow: hidden !important;}.filter-controls {display: flex;align-items: center;gap: 10px;margin: 5px 0;}.filter-controls input[type="range"] {flex: 1;min-width: 100px;}.filter-controls input[type="number"] {width: 50px;padding: 2px 5px;border: 1px solid #ccc;border-radius: 4px;text-align: center;}.filter-controls input[type="number"]::-webkit-inner-spin-button,.filter-controls input[type="number"]::-webkit-outer-spin-button {-webkit-appearance: none;margin: 0;}.filter-controls input[type="number"] {-moz-appearance: textfield;}.tooltip-metadata {font-size: 0.8em;opacity: 0.7;margin-top: 8px;padding-top: 8px;border-top: 1px solid rgba(255, 255, 255, 0.2);display: block;line-height: 1.5;}.score-description > .reasoning-dropdown:last-of-type {background-color: rgba(22, 24, 28, 0.98);border-top: 1px solid rgba(255, 255, 255, 0.1);margin-top: 0;padding: 0;position: relative;z-index: 10;flex-shrink: 0;}.score-description > .reasoning-dropdown:last-of-type .reasoning-toggle {padding: 10px 15px;margin: 0;}.score-description > .reasoning-dropdown:last-of-type .reasoning-content {background-color: rgba(39, 44, 48, 0.95);border-radius: 0;margin: 0;}.metadata-line {white-space: nowrap;overflow: hidden;text-overflow: ellipsis;margin-bottom: 2px;}.metadata-separator {display: none;}.score-indicator.pending-rating {}.score-description {max-width: 500px;padding-bottom: 35px; }.score-description.streaming-tooltip {border-color: #ffa500; }.reasoning-dropdown {}.reasoning-toggle {}.reasoning-arrow {}.reasoning-content {}.reasoning-text {}.description-text {}.tooltip-last-answer {margin-top: 10px;padding: 10px;background-color: rgba(255, 255, 255, 0.05); border-radius: 4px;font-size: 0.9em;line-height: 1.4;}.answer-separator {border: none;border-top: 1px dashed rgba(255, 255, 255, 0.2);margin: 10px 0;}.tooltip-follow-up-questions {margin-top: 10px;display: flex;flex-direction: column;gap: 8px; }.follow-up-question-button {background-color: rgba(60, 160, 240, 0.2); border: 1px solid rgba(60, 160, 240, 0.5);color: #e1e8ed; padding: 8px 12px;border-radius: 15px; cursor: pointer;font-size: 0.85em;text-align: left;transition: background-color 0.2s ease, border-color 0.2s ease;white-space: normal; line-height: 1.3;touch-action: manipulation;-webkit-tap-highlight-color: transparent;user-select: none;outline: none;}.follow-up-question-button:hover {background-color: rgba(60, 160, 240, 0.35);border-color: rgba(60, 160, 240, 0.8);}.follow-up-question-button:active {background-color: rgba(60, 160, 240, 0.5);}.follow-up-question-button:disabled {opacity: 0.5;cursor: not-allowed;}.tooltip-metadata {margin-top: 12px;padding-top: 8px;font-size: 0.8em;color: #8899a6; border-top: 1px solid rgba(255, 255, 255, 0.1);}.metadata-separator {border: none;border-top: 1px dashed rgba(255, 255, 255, 0.2);margin: 8px 0;}.metadata-line {margin-bottom: 4px;}.metadata-line:last-child {margin-bottom: 0;}.score-highlight {}.scroll-to-bottom-button {}.tooltip-bottom-spacer {}.tooltip-custom-question-container {display: flex;gap: 8px;padding: 10px 15px;background-color: rgba(22, 24, 28, 0.98);border-top: 1px solid rgba(255, 255, 255, 0.1);position: relative;z-index: 10;flex-shrink: 0;}.tooltip-custom-question-input {flex-grow: 1;padding: 8px 10px;border-radius: 6px;border: 1px solid rgba(255, 255, 255, 0.2);background-color: rgba(39, 44, 48, 0.9);color: #e7e9ea;font-size: 0.9em;font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;line-height: 1.4;resize: none;overflow-y: hidden;min-height: calc(0.9em * 1.4 + 16px + 2px);box-sizing: border-box;}.tooltip-custom-question-input:focus {border-color: #1d9bf0;outline: none;}.tooltip-custom-question-button {background-color: #1d9bf0;color: white;border: none;border-radius: 6px;padding: 8px 12px;cursor: pointer;font-weight: bold;font-size: 0.9em;transition: background-color 0.2s;}.tooltip-custom-question-button:hover {background-color: #1a8cd8;}.tooltip-custom-question-button:disabled,.tooltip-custom-question-input:disabled {opacity: 0.6;cursor: not-allowed;}.tooltip-conversation-history {margin-top: 15px;padding-top: 10px;border-top: 1px solid rgba(255, 255, 255, 0.1);display: flex;flex-direction: column;gap: 12px; }.conversation-turn {background-color: rgba(255, 255, 255, 0.04);padding: 10px;border-radius: 6px;line-height: 1.4;}.conversation-question {font-size: 0.9em;color: #b0bec5; margin-bottom: 6px;}.conversation-question strong {color: #cfd8dc; }.conversation-answer {font-size: 0.95em;color: #e1e8ed; }.conversation-answer strong {color: #1d9bf0; }.conversation-separator {border: none;border-top: 1px dashed rgba(255, 255, 255, 0.15);margin: 0; }.pending-answer {color: #ffa726; font-style: italic;}.pending-cursor {display: inline-block;color: #1d9bf0; animation: blink 0.7s infinite;font-weight: bold;margin-left: 2px;font-style: normal; }@keyframes blink {0%, 100% { opacity: 0; }50% { opacity: 1; }}.ai-generated-link {color: #1d9bf0; text-decoration: underline;transition: color 0.2s ease;}.ai-generated-link:hover {color: #1a8cd8; text-decoration: underline;}.score-description pre,.tooltip-scrollable-content pre {background-color: rgba(255, 255, 255, 0.07);padding: 8px;border-radius: 6px;overflow-x: auto;font-family: Menlo, Monaco, Consolas, 'Courier New', monospace;white-space: pre-wrap;}.score-description code,.tooltip-scrollable-content code {background-color: rgba(255, 255, 255, 0.12);padding: 2px 4px;border-radius: 4px;font-family: Menlo, Monaco, Consolas, 'Courier New', monospace;}.tooltip-close-button {background: none !important;border: none !important;color: #8899a6 !important; cursor: pointer !important;font-size: 20px !important; line-height: 1 !important;padding: 4px 8px !important;margin-left: 8px !important; border-radius: 50% !important; width: 28px !important; height: 28px !important; display: flex !important;align-items: center !important;justify-content: center !important;transition: all 0.2s !important;order: 3; }.tooltip-close-button:hover {background-color: rgba(255, 92, 92, 0.1) !important; color: #ff5c5c !important; }.tooltip-close-button:active {transform: scale(0.95) !important;}@media (max-width: 600px) {.tooltip-close-button {font-size: 22px !important; width: 32px !important;height: 32px !important;}.tooltip-controls {padding-right: 40px !important; }}.streaming-reasoning-container {position: relative;width: 100%;height: 20px;margin: 8px 0;overflow: hidden;background: rgba(29, 155, 240, 0.05); border-radius: 4px;display: none; }.streaming-reasoning-text {display: block;width: 100%;white-space: nowrap;color: #1d9bf0; font-style: italic;font-size: 0.85em;line-height: 20px;padding: 0 10px;opacity: 0.8;text-align: right;direction: ltr;overflow: hidden;text-overflow: clip;}.streaming-reasoning-container.active {box-shadow: inset 0 0 10px rgba(29, 155, 240, 0.2);border: 1px solid rgba(29, 155, 240, 0.3);}.conversation-turn .reasoning-dropdown {margin-top: 8px; margin-bottom: 8px; border-radius: 4px;background-color: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.08);}.conversation-turn .reasoning-toggle {display: flex;align-items: center;color: #b0bec5; cursor: pointer;font-weight: normal; font-size: 0.85em;padding: 6px 8px;user-select: none;transition: background-color 0.2s;}.conversation-turn .reasoning-toggle:hover {background-color: rgba(255, 255, 255, 0.05);}.conversation-turn .reasoning-arrow {display: inline-block;margin-right: 4px;font-size: 0.9em;transition: transform 0.2s ease;}.conversation-turn .reasoning-content {max-height: 0;overflow: hidden;transition: max-height 0.3s ease-out, padding 0.3s ease-out;background-color: rgba(0, 0, 0, 0.1);border-radius: 0 0 4px 4px;padding: 0 8px; }.conversation-turn .reasoning-dropdown.expanded .reasoning-content {max-height: 200px; overflow-y: auto;padding: 8px; }.conversation-turn .reasoning-dropdown.expanded .reasoning-arrow {transform: rotate(90deg);}.conversation-turn .reasoning-text {font-size: 0.85em; line-height: 1.4;color: #ccc; margin: 0;padding: 0; }.conversation-turn .reasoning-content::-webkit-scrollbar {width: 5px;}.conversation-turn .reasoning-content::-webkit-scrollbar-track {background: rgba(255, 255, 255, 0.05);border-radius: 3px;}.conversation-turn .reasoning-content::-webkit-scrollbar-thumb {background: rgba(255, 255, 255, 0.2);border-radius: 3px;}.conversation-turn .reasoning-content::-webkit-scrollbar-thumb:hover {background: rgba(255, 255, 255, 0.3);}.tooltip-attach-image-button {background: none;border: none;color: #8899a6; font-size: 1.2em; cursor: pointer;padding: 6px 8px; margin: 0 4px; border-radius: 4px;transition: all 0.2s ease;align-self: center; }.tooltip-attach-image-button:hover {background-color: rgba(29, 155, 240, 0.1);color: #1d9bf0;}.tooltip-follow-up-image-preview-container {padding: 10px 15px;padding-bottom: 0; background-color: rgba(22, 24, 28, 0.98); border-top: 1px solid rgba(255, 255, 255, 0.1);display: flex; flex-direction: row; flex-wrap: wrap; gap: 10px; align-items: flex-start;position: relative;z-index: 10;flex-shrink: 0; }.follow-up-image-preview-item {position: relative; display: flex;flex-direction: column;align-items: center;border: 1px solid rgba(255, 255, 255, 0.2);border-radius: 6px;padding: 5px;background-color: rgba(255, 255, 255, 0.05);}.follow-up-image-preview-thumbnail {max-width: 80px; max-height: 80px;border-radius: 4px;object-fit: cover; margin-bottom: 5px; }.follow-up-image-remove-btn {position: absolute;top: -5px;right: -5px;background-color: rgba(40, 40, 40, 0.8);color: white;border: 1px solid rgba(255,255,255,0.3);border-radius: 50%; width: 20px;height: 20px;font-size: 12px;font-weight: bold;line-height: 18px; text-align: center;cursor: pointer;padding: 0;transition: background-color 0.2s ease, transform 0.2s ease;}.follow-up-image-remove-btn:hover {background-color: rgba(255, 92, 92, 0.9);transform: scale(1.1);}.tooltip-custom-question-container {display: flex; align-items: center; }.tooltip-custom-question-input {margin-right: 0; }.conversation-image-container {margin-top: 8px; margin-bottom: 8px; display: flex; flex-wrap: wrap; gap: 8px; }.conversation-uploaded-image {max-width: 80%; max-height: 120px; border-radius: 6px;border: 1px solid rgba(255, 255, 255, 0.2);object-fit: contain; display: block; cursor: pointer; transition: transform 0.2s ease;}.conversation-uploaded-image:hover {transform: scale(1.02); }@media (max-width: 600px) {#filter-toggle {opacity: 0.3;}#settings-toggle {opacity: 0.3;}}.markdown-table {border-collapse: collapse;margin: 1em 0;width: 100%; font-size: 0.9em;color: #e7e9ea; }.markdown-table th,.markdown-table td {border: 1px solid #555; padding: 8px;text-align: left;}.markdown-table th {background-color: #333; font-weight: bold;}.markdown-table tbody tr:nth-child(odd) {background-color: #222; }.tooltip-refresh-button {background: none !important;border: none !important;color: #8899a6 !important;cursor: pointer !important;font-size: 16px !important;padding: 4px 8px !important;margin-left: 8px !important;border-radius: 4px !important;transition: all 0.2s !important;}.tooltip-refresh-button:hover {background-color: rgba(76, 175, 80, 0.1) !important;color: #4caf50 !important;}.tooltip-refresh-button:active {transform: scale(0.95) !important;}/* Inline tweet score ----------------------------------------------------- */.score-indicator,.score-indicator.mobile-indicator {position: relative !important;inset: auto !important;display: inline-flex !important;align-items: center !important;justify-content: center !important;flex: 0 0 auto !important;min-width: 0 !important;min-height: 20px !important;margin: 0 0 0 8px !important;padding: 1px 8px !important;border: 0 !important;border-radius: 9999px !important;box-shadow: none !important;font-size: 11px !important;line-height: 18px !important;white-space: nowrap !important;vertical-align: middle !important;z-index: auto !important;}.score-indicator.rated-rating {background: #1d9bf0 !important;}.score-indicator:hover,.score-indicator:focus-visible {filter: brightness(1.12);transform: none !important;outline: 2px solid rgba(29, 155, 240, 0.35) !important;outline-offset: 2px !important;}/* Tooltip usability ----------------------------------------------------- */.score-description {width: min(620px, calc(100vw - 32px)) !important;max-width: calc(100vw - 32px) !important;max-height: min(760px, calc(100dvh - 32px)) !important;padding: 0 !important;overflow: hidden !important;background: rgba(22, 24, 28, 0.985) !important;}.tooltip-controls {align-items: center !important;gap: 4px !important;min-height: 48px !important;padding: 6px 8px 6px 14px !important;}.tooltip-title {min-width: 0;margin-right: auto;overflow: hidden;color: #e7e9ea;font-size: 14px;font-weight: 700;text-overflow: ellipsis;white-space: nowrap;}.tooltip-export-instructions {padding: 10px 14px;border-bottom: 1px solid rgba(255, 255, 255, 0.1);color: #e7e9ea;font-size: 12px;line-height: 1.5;overflow-wrap: anywhere;flex-shrink: 0;}.tooltip-pin-button,.tooltip-copy-button,.tooltip-export-button,.tooltip-refresh-button,.tooltip-rate-button,.tooltip-close-button {display: inline-flex;align-items: center !important;justify-content: center !important;width: 36px !important;height: 36px !important;min-width: 36px !important;margin: 0 !important;padding: 0 !important;border-radius: 9999px !important;}.tooltip-scrollable-content {padding: 14px 18px 20px !important;overflow-x: hidden !important;scrollbar-gutter: stable;}.tooltip-custom-question-container {gap: 8px !important;padding: 10px 12px !important;}.tooltip-custom-question-input {min-width: 0;max-height: 120px;overflow-y: auto;}.tooltip-custom-question-button,.tooltip-attach-image-button {min-width: 44px;min-height: 40px;margin: 0;touch-action: manipulation;}.tooltip-follow-up-image-preview-container {max-height: 126px;padding: 10px 12px !important;overflow-y: auto;}/* Markdown responses ---------------------------------------------------- */.description-text > :first-child,.conversation-answer > :first-child,.reasoning-text > :first-child {margin-top: 0;}.score-description.streaming-tooltip p::after {content: none;}.score-description.streaming-tooltip .description-text > :last-child::after {content: '|';display: inline-block;margin-left: 2px;color: #1d9bf0;font-weight: bold;animation: blink 0.7s infinite;}.description-text > :last-child,.conversation-answer > :last-child,.reasoning-text > :last-child {margin-bottom: 0;}.description-text p,.conversation-answer p,.reasoning-text p {margin: 0 0 0.75em;}.description-text h1,.description-text h2,.description-text h3,.description-text h4,.description-text h5,.description-text h6,.conversation-answer h1,.conversation-answer h2,.conversation-answer h3,.conversation-answer h4,.conversation-answer h5,.conversation-answer h6,.reasoning-text h1,.reasoning-text h2,.reasoning-text h3,.reasoning-text h4,.reasoning-text h5,.reasoning-text h6 {margin: 1em 0 0.45em;color: #f2f4f5;line-height: 1.25;}.description-text h1,.conversation-answer h1 { font-size: 1.35em; }.description-text h2,.conversation-answer h2 { font-size: 1.2em; }.description-text h3,.conversation-answer h3 { font-size: 1.08em; }.description-text h4,.description-text h5,.description-text h6,.conversation-answer h4,.conversation-answer h5,.conversation-answer h6 { font-size: 1em; }.description-text ul,.description-text ol,.conversation-answer ul,.conversation-answer ol,.reasoning-text ul,.reasoning-text ol {margin: 0.6em 0 0.85em;padding-left: 1.5em;}.description-text li,.conversation-answer li,.reasoning-text li {margin: 0.25em 0;}.markdown-task-item {list-style: none;margin-left: -1.25em !important;}.markdown-task-item input {margin: 0 0.4em 0 0;accent-color: #1d9bf0;}.description-text blockquote,.conversation-answer blockquote,.reasoning-text blockquote {margin: 0.75em 0;padding: 0.2em 0 0.2em 0.85em;border-left: 3px solid #1d9bf0;color: #b9c2c9;}.description-text hr,.conversation-answer hr,.reasoning-text hr {margin: 1em 0;border: 0;border-top: 1px solid rgba(255, 255, 255, 0.16);}.markdown-table-wrapper {width: 100%;margin: 0.85em 0;overflow-x: auto;}.markdown-table-wrapper .markdown-table {width: max-content;min-width: 100%;margin: 0;}.description-text del,.conversation-answer del,.reasoning-text del {color: #8b98a5;}/* Linear conversation editing and reroll controls ---------------------- */.conversation-question-row,.conversation-answer-row {display: flex;align-items: flex-start;gap: 8px;}.conversation-question,.conversation-answer {min-width: 0;flex: 1 1 auto;}.conversation-action-button {flex: 0 0 auto;min-height: 30px;padding: 4px 8px;border: 1px solid rgba(139, 152, 165, 0.35);border-radius: 9999px;background: transparent;color: #8b98a5;cursor: pointer;font: inherit;font-size: 12px;font-weight: 600;touch-action: manipulation;}.conversation-action-button:hover,.conversation-action-button:focus-visible {border-color: #1d9bf0;background: rgba(29, 155, 240, 0.12);color: #1d9bf0;outline: none;}.conversation-action-button:disabled {cursor: not-allowed;opacity: 0.45;}.conversation-edit-form {display: grid;gap: 8px;margin-bottom: 10px;}.conversation-edit-form label {color: #cfd8dc;font-size: 12px;font-weight: 700;}.conversation-edit-input {width: 100%;min-height: 76px;max-height: 180px;box-sizing: border-box;padding: 9px 10px;resize: vertical;border: 1px solid rgba(255, 255, 255, 0.22);border-radius: 8px;outline: none;background: #202327;color: #e7e9ea;font: inherit;line-height: 1.4;}.conversation-edit-input:focus {border-color: #1d9bf0;box-shadow: 0 0 0 1px #1d9bf0;}.conversation-edit-actions {display: flex;justify-content: flex-end;gap: 8px;}@media (max-width: 600px) {.score-indicator,.score-indicator.mobile-indicator {position: relative !important;inset: auto !important;margin-left: 6px !important;}.score-description,.score-description.mobile-tooltip {top: auto !important;right: 0 !important;bottom: 0 !important;left: 0 !important;width: 100% !important;max-width: 100% !important;height: min(88dvh, 760px) !important;max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 12px) !important;border-radius: 18px 18px 0 0 !important;}.tooltip-controls {min-height: 52px !important;padding: 6px 8px 6px 16px !important;}.tooltip-pin-button,.tooltip-copy-button,.tooltip-export-button,.tooltip-refresh-button,.tooltip-rate-button,.tooltip-close-button {width: 44px !important;height: 44px !important;min-width: 44px !important;}.tooltip-scrollable-content {padding: 12px 14px 20px !important;}.tooltip-custom-question-container {padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)) !important;}.follow-up-question-button,.conversation-action-button {min-height: 44px;}.conversation-question-row,.conversation-answer-row {flex-wrap: wrap;}.conversation-edit-actions .conversation-action-button {flex: 1 1 0;}}`;
     // Apply CSS
     GM_addStyle(STYLE);
-    // Set menu HTML
-    GM_setValue('menuHTML', MENU);
     // ----- helpers/browserStorage.js -----
 /**
  * Browser storage wrapper functions for userscript compatibility
@@ -252,37 +250,56 @@ function normalizeScore(score) {
     const value = Number(score);
     return Number.isFinite(value) ? Math.max(0, Math.min(10, value)) : null;
 }
-function normalizeTweetCacheEntry(entry = {}) {
-    const result = {};
-    for (const key of ['description', 'reasoning', 'lastAnswer',
-        'authorHandle', 'individualTweetText']) {
-        result[key] = typeof entry[key] === 'string' ? entry[key] : '';
+function copyCacheValue(value) {
+    return JSON.parse(JSON.stringify(value));
+}
+// Only inspect fields supplied by the caller. Streaming text patches can share
+// the existing context and conversation, which never escape without a copy.
+function normalizeTweetCacheEntry(entry, previous = {}) {
+    const result = { ...previous, timestamp: Number.isFinite(entry.timestamp) ? entry.timestamp : Date.now() };
+    for (const key of ['description', 'reasoning', 'lastAnswer', 'authorHandle', 'individualTweetText', 'status', 'error']) {
+        if (!(key in entry)) continue;
+        const text = typeof entry[key] === 'string' ? entry[key] : '';
+        if (key === 'individualTweetText' && previous[key]?.length > text.length) continue;
+        if (text) result[key] = text;
+        else delete result[key];
     }
     for (const key of ['questions', 'mediaUrls', 'individualMediaUrls']) {
-        result[key] = Array.isArray(entry[key]) ? entry[key].filter(value => typeof value === 'string') : [];
+        if (!(key in entry)) continue;
+        const list = Array.isArray(entry[key]) ? entry[key].filter(value => typeof value === 'string') : [];
+        if (key === 'individualMediaUrls' && previous[key]?.length > list.length) continue;
+        if (list.length) result[key] = list;
+        else delete result[key];
     }
-    result.qaConversationHistory = Array.isArray(entry.qaConversationHistory)
-        ? entry.qaConversationHistory.filter(message => message && ['system', 'user', 'assistant'].includes(message.role))
-            .map(message => ({ role: message.role, content: typeof message.content === 'string'
-                ? [{ type: 'text', text: message.content }]
-                : (Array.isArray(message.content) ? message.content.filter(part => part && (
-                    (part.type === 'text' && typeof part.text === 'string') ||
-                    (part.type === 'image_url' && typeof part.image_url?.url === 'string') ||
-                    (part.type === 'file' && typeof part.file?.file_data === 'string')
-                )) : []) })) : [];
-    result.tweet = entry.tweet && typeof entry.tweet === 'object' ? entry.tweet : null;
-    result.fullContext = entry.fullContext?.tweet && Array.isArray(entry.fullContext.ancestors)
-        ? entry.fullContext : null;
-    result.score = normalizeScore(entry.score);
-    result.status = typeof entry.status === 'string' ? entry.status : null;
-    result.metadata = entry.metadata && typeof entry.metadata === 'object'
-        ? { ...EMPTY_TWEET_METADATA, ...entry.metadata } : { ...EMPTY_TWEET_METADATA };
-    result.threadContext = entry.threadContext && typeof entry.threadContext === 'object' ? entry.threadContext : null;
-    result.streaming = entry.streaming === true;
-    result.blacklisted = entry.blacklisted === true;
-    result.error = typeof entry.error === 'string' ? entry.error : null;
-    result.fromStorage = entry.fromStorage === true;
-    result.timestamp = Number.isFinite(entry.timestamp) ? entry.timestamp : Date.now();
+    if ('qaConversationHistory' in entry) {
+        const history = Array.isArray(entry.qaConversationHistory)
+            ? entry.qaConversationHistory.filter(message => ['system', 'user', 'assistant'].includes(message?.role))
+                .map(({ role, content }) => ({ role, content: typeof content === 'string'
+                    ? [{ type: 'text', text: content }]
+                    : (Array.isArray(content) ? content.filter(part => (
+                        (part?.type === 'text' && typeof part.text === 'string') ||
+                        (part?.type === 'image_url' && typeof part.image_url?.url === 'string') ||
+                        (part?.type === 'file' && typeof part.file?.file_data === 'string')
+                    )) : []) })) : [];
+        if (history.length) result.qaConversationHistory = history;
+        else delete result.qaConversationHistory;
+    }
+    for (const key of ['tweet', 'fullContext', 'threadContext']) {
+        if (!(key in entry)) continue;
+        const value = entry[key];
+        if (value && typeof value === 'object' &&
+            (key !== 'fullContext' || (value.tweet && Array.isArray(value.ancestors)))) result[key] = value;
+        else delete result[key];
+    }
+    if ('score' in entry) result.score = normalizeScore(entry.score);
+    if (entry.metadata && typeof entry.metadata === 'object') {
+        result.metadata = { ...previous.metadata, ...entry.metadata };
+    }
+    for (const key of ['streaming', 'blacklisted', 'fromStorage']) {
+        if (!(key in entry)) continue;
+        if (entry[key] === true) result[key] = true;
+        else delete result[key];
+    }
     return result;
 }
 /** Each rating has an independent storage key. Reads return snapshots. */
@@ -315,29 +332,24 @@ class TweetCache {
     entryKey(id) { return TweetCache.ENTRY_PREFIX + encodeURIComponent(id); }
     loadFromStorage() {
         const rawIndex = browserGet(TweetCache.INDEX_KEY, '[]');
-        let ids = [];
         try {
-            const parsed = JSON.parse(rawIndex);
-            if (Array.isArray(parsed)) ids = parsed.filter(id => typeof id === 'string');
-            else this.indexDirty = true;
-        } catch (_) { this.indexDirty = true; }
-        for (const id of ids) {
-            this.persistedIds.add(id);
-            const raw = browserGet(this.entryKey(id), null);
-            try {
-                if (typeof raw === 'string' && this.restore(id, JSON.parse(raw))) {
-                    this.dirty.delete(id);
-                } else {
-                    this.persistedIds.delete(id);
-                    this.dirty.add(id);
+            const ids = JSON.parse(rawIndex);
+            if (!Array.isArray(ids)) throw new Error('Invalid index');
+            for (const id of ids) {
+                if (!this.validId(id) || this.persistedIds.has(id)) {
                     this.indexDirty = true;
+                    continue;
                 }
-            } catch (_) {
-                this.persistedIds.delete(id);
+                try {
+                    if (this.restore(id, JSON.parse(browserGet(this.entryKey(id), null)))) {
+                        this.persistedIds.add(id);
+                        continue;
+                    }
+                } catch (_) { /* Isolate damaged entries. */ }
                 this.dirty.add(id);
                 this.indexDirty = true;
             }
-        }
+        } catch (_) { this.indexDirty = true; }
         for (let bucket = 0; bucket < TweetCache.OLD_BUCKETS; bucket++) {
             const key = TweetCache.OLD_PREFIX + bucket;
             try {
@@ -349,7 +361,7 @@ class TweetCache {
                 for (const pair of data.entries) {
                     if (Array.isArray(pair) && typeof pair[0] === 'string' &&
                         this.oldBucket(pair[0]) === bucket && !this.entries.has(pair[0])) {
-                        this.restore(pair[0], pair[1]);
+                        if (this.restore(pair[0], pair[1])) this.dirty.add(pair[0]);
                     }
                 }
             } catch (_) { /* A corrupt bucket must not prevent startup. */ }
@@ -361,52 +373,66 @@ class TweetCache {
                 const legacy = JSON.parse(raw);
                 if (legacy && typeof legacy === 'object' && !Array.isArray(legacy)) {
                     for (const [id, entry] of Object.entries(legacy)) {
-                        if (!this.entries.has(id)) this.restore(id, entry);
+                        if (!this.entries.has(id) && this.restore(id, entry)) this.dirty.add(id);
                     }
                 }
             }
         } catch (_) { /* A corrupt legacy cache must not prevent startup. */ }
         this.scheduleSave();
     }
-    restore(id, entry) {
-        if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return false;
-        // An interrupted request cannot resume after navigation.
-        if (entry.streaming || ['pending', 'streaming', 'processing'].includes(entry.status)) return false;
-        return this.put(id, { ...entry, streaming: false, fromStorage: true });
+    validId(id) {
+        return typeof id === 'string' && id.length > 0 && id.length <= 128 && !/[\uD800-\uDFFF]/u.test(id);
     }
-    put(id, value) {
-        if (typeof id !== 'string' || !id || id.length > 128) return false;
-        let json;
-        try { json = JSON.stringify(normalizeTweetCacheEntry(value)); } catch (_) { return false; }
-        if (this.entries.get(id) === json) return false;
-        this.entries.set(id, json);
-        this.dirty.add(id);
+    restore(id, entry) {
+        if (!this.validId(id) || !entry || typeof entry !== 'object' || Array.isArray(entry)) return false;
+        if (entry.streaming || ['pending', 'streaming', 'processing'].includes(entry.status)) return false;
+        entry.fromStorage = true;
+        this.entries.set(id, normalizeTweetCacheEntry(entry));
         return true;
     }
     get(id) {
-        id = String(id);
-        const json = this.entries.get(id);
-        return json ? JSON.parse(json) : null;
+        const entry = this.entries.get(String(id));
+        if (!entry) return null;
+        const snapshot = copyCacheValue(entry);
+        return {
+            description: '', reasoning: '', lastAnswer: '', authorHandle: '', individualTweetText: '',
+            questions: [], mediaUrls: [], individualMediaUrls: [], qaConversationHistory: [],
+            tweet: null, fullContext: null, threadContext: null, score: null, status: null,
+            streaming: false, blacklisted: false, fromStorage: false, error: null,
+            ...snapshot, metadata: { ...EMPTY_TWEET_METADATA, ...snapshot.metadata }
+        };
     }
     set(id, rating, _saveImmediately) {
         if (!id || !rating || typeof rating !== 'object') return;
         id = String(id);
-        const previous = this.get(id) || {};
-        const next = { ...previous, ...rating,
-            metadata: { ...previous.metadata, ...rating.metadata },
-            timestamp: rating.timestamp ?? Date.now() };
-        if (previous.individualTweetText?.length > next.individualTweetText?.length) next.individualTweetText = previous.individualTweetText;
-        if (previous.individualMediaUrls?.length > next.individualMediaUrls?.length) next.individualMediaUrls = previous.individualMediaUrls;
-        if (this.put(id, next)) {
-            if ((rating.streaming === false && next.score != null) ||
-                (Array.isArray(rating.qaConversationHistory) && next.streaming !== true)) this.flush();
-            else this.scheduleSave();
-        }
+        if (!this.validId(id)) return;
+        const previous = this.entries.get(id);
+        let next;
+        try {
+            next = normalizeTweetCacheEntry(rating, previous);
+            for (const key of ['tweet', 'fullContext', 'threadContext', 'metadata', 'qaConversationHistory']) {
+                if (next[key] && next[key] !== previous?.[key]) next[key] = copyCacheValue(next[key]);
+            }
+        } catch (_) { return; }
+        this.entries.set(id, next);
+        this.dirty.add(id);
+        if ((rating.streaming === false && next.score != null) ||
+            (Array.isArray(rating.qaConversationHistory) && !next.streaming)) this.flush();
+        else this.scheduleSave();
     }
-    has(id) { return this.get(id) !== null; }
-    hasCompleteRating(id) { return isCompleteCachedRating(this.get(id)); }
+    // Thread traversal never needs a copy of follow-up messages or attachments.
+    getTweetData(id) {
+        const entry = this.entries.get(String(id));
+        if (!entry) return null;
+        const { authorHandle, individualTweetText, individualMediaUrls, threadContext } = entry;
+        return copyCacheValue({ authorHandle, individualTweetText, individualMediaUrls, threadContext,
+            tweet: entry.tweet || entry.fullContext?.tweet });
+    }
+    scoreOf(id) { return this.entries.get(String(id))?.score ?? null; }
+    has(id) { return this.entries.has(String(id)); }
+    hasCompleteRating(id) { return isCompleteCachedRating(this.entries.get(String(id))); }
     get size() { return this.entries.size; }
-    get cache() { return Object.fromEntries([...this.entries].map(([id, json]) => [id, JSON.parse(json)])); }
+    get cache() { return Object.fromEntries(Array.from(this.entries.keys(), id => [id, this.get(id)])); }
     remove(id) {
         if (this.entries.delete(id) || this.persistedIds.has(id)) this.dirty.add(id);
     }
@@ -430,20 +456,22 @@ class TweetCache {
         if (this.timer !== null) clearTimeout(this.timer);
         this.timer = null;
         let failed = false;
-        for (const id of [...this.dirty]) {
-            const json = this.entries.get(id);
-            const saved = json === undefined ? browserDelete(this.entryKey(id)) : browserSet(this.entryKey(id), json);
+        for (const id of this.dirty) {
+            const entry = this.entries.get(id);
+            const key = this.entryKey(id);
+            const saved = entry ? browserSet(key, JSON.stringify(entry)) : browserDelete(key);
             if (saved === false) { failed = true; continue; }
-            if (json === undefined) this.persistedIds.delete(id);
-            else this.persistedIds.add(id);
+            if (entry && !this.persistedIds.has(id)) {
+                this.persistedIds.add(id);
+                this.indexDirty = true;
+            } else if (!entry && this.persistedIds.delete(id)) this.indexDirty = true;
             this.dirty.delete(id);
-            this.indexDirty = true;
         }
         if (this.indexDirty && browserSet(TweetCache.INDEX_KEY, JSON.stringify([...this.persistedIds])) !== false) {
             this.indexDirty = false;
         } else if (this.indexDirty) failed = true;
         if (!failed && !this.dirty.size && !this.indexDirty) {
-            for (const key of [...this.legacyKeys]) {
+            for (const key of this.legacyKeys) {
                 if (browserDelete(key) !== false) this.legacyKeys.delete(key);
             }
         }
@@ -693,7 +721,6 @@ class InstructionsManager {
 }
 const instructionsManager = new InstructionsManager();
     // ----- config.js -----
-const processedTweets = tweetProcessingState.processedTweetIds;
 const adAuthorCache = new Set();
 const PROCESSING_DELAY_MS = 1;
 const API_CALL_DELAY_MS = 1;
@@ -704,7 +731,6 @@ let lastAPICallTime = 0;
 let pendingRequests = 0;
 const MAX_RETRIES = 5;
 let availableModels = [];
-let listedModels = [];
 let selectedModel = appSettings.get('selectedModel');
 let selectedImageModel = appSettings.get('selectedImageModel');
 let showFreeModels = appSettings.getBoolean('showFreeModels');
@@ -777,15 +803,17 @@ function modelHasImageInput(model) {
   ].map(modality => modality.toLowerCase());
   return modalities.includes('image');
 }
+let selectedImageSupport;
 function rememberSelectedModelImageSupport() {
   const support = {};
-  const previous = browserGet('selectedImageSupport', {});
   for (const modelId of [selectedModel, selectedImageModel]) {
+    const normalized = modelId?.toLowerCase();
     const model = availableModels.find(candidate => getModelIdentifierCandidates(candidate)
-      .filter(Boolean).some(value => value.toLowerCase() === modelId?.toLowerCase()));
+      .some(value => typeof value === 'string' && value.toLowerCase() === normalized));
     if (model) support[modelId] = modelHasImageInput(model);
-    else if (previous?.[modelId] === true) support[modelId] = true;
+    else if (selectedImageSupport?.[modelId] === true) support[modelId] = true;
   }
+  selectedImageSupport = support;
   browserSet('selectedImageSupport', support);
 }
 function migrateImageSupportCache() {
@@ -807,25 +835,14 @@ function migrateImageSupportCache() {
   browserDelete('imageCapableModelIds');
 }
 migrateImageSupportCache();
+selectedImageSupport = browserGet('selectedImageSupport', {});
 /**
- * Helper function to check if a model supports images based on its architecture
+ * Checks the two selected models without rescanning the catalog for every tweet.
  * @param {string} modelId - The model ID to check
  * @returns {boolean} - Whether the model supports image input
  */
 function modelSupportsImages(modelId) {
-  if (!modelId) {
-    return false;
-  }
-  const normalizedModelId = modelId.toLowerCase();
-  const model = availableModels?.find(model =>
-    getModelIdentifierCandidates(model)
-      .filter(Boolean)
-      .some(value => value.toLowerCase() === normalizedModelId)
-  );
-  if (model) {
-    return modelHasImageInput(model);
-  }
-  return browserGet('selectedImageSupport', {})?.[modelId] === true;
+  return selectedImageSupport?.[modelId] === true;
 }
     // ----- domScraper.js -----
 /**
@@ -890,10 +907,14 @@ const conversationStates = new WeakMap();
 function getTweetID(tweetArticle) {
     if (!tweetArticle) return '';
     const quote = getQuotedTweetContainer(tweetArticle);
-    const time = Array.from(tweetArticle.querySelectorAll(PERMALINK_SELECTOR))
-        .find(element => !quote?.contains(element));
-    const tweetId = time?.closest('a')?.getAttribute('href')?.match(/\/status\/(\d+)/)?.[1];
-    if (tweetId) return tweetId;
+    for (const time of tweetArticle.querySelectorAll(PERMALINK_SELECTOR)) {
+        if (quote?.contains(time)) continue;
+        const id = time.closest('a')?.getAttribute('href')?.match(/\/status\/(\d+)/)?.[1];
+        if (id) return id;
+    }
+    return generatedTweetID(tweetArticle);
+}
+function generatedTweetID(tweetArticle) {
     if (!generatedTweetIds.has(tweetArticle)) {
         generatedTweetIds.set(tweetArticle, `generated-${crypto.randomUUID()}`);
     }
@@ -902,48 +923,42 @@ function getTweetID(tweetArticle) {
 /**
  * Extracts the Twitter handle from a tweet article element.
  * @param {Element} tweetArticle - The tweet article element.
- * @returns {array} The user and quoted user handles.
+ * @returns {string} The author's handle.
  */
-function getUserHandles(tweetArticle) {
-    let handles = [];
-    const handleElement = tweetArticle.querySelector(USER_HANDLE_SELECTOR);
-    if (handleElement) {
-        const href = handleElement.getAttribute('href');
-        if (href && href.startsWith('/')) {
-            handles.push(href.slice(1));
+function getAuthorHandle(tweetArticle) {
+    const href = tweetArticle.querySelector(USER_HANDLE_SELECTOR)?.getAttribute('href');
+    return href?.startsWith('/') ? href.slice(1) : '';
+}
+function getUserHandles(tweetArticle, quoteContainer = getQuotedTweetContainer(tweetArticle)) {
+    const handles = [getAuthorHandle(tweetArticle)];
+    if (handles[0] && quoteContainer) {
+        const userAvatarDiv = quoteContainer.querySelector('div[data-testid^="UserAvatar-Container-"]');
+        let quotedHandle = '';
+        if (userAvatarDiv) {
+            const testId = userAvatarDiv.getAttribute('data-testid');
+            const avatarPrefix = 'UserAvatar-Container-';
+            if (testId?.startsWith(avatarPrefix)) {
+                quotedHandle = testId.slice(avatarPrefix.length);
+            }
         }
-    }
-    if (handles.length > 0) {
-        const quoteContainer = getQuotedTweetContainer(tweetArticle);
-        if (quoteContainer) {
-            const userAvatarDiv = quoteContainer.querySelector('div[data-testid^="UserAvatar-Container-"]');
-            let quotedHandle = '';
-            if (userAvatarDiv) {
-                const testId = userAvatarDiv.getAttribute('data-testid');
-                const avatarPrefix = 'UserAvatar-Container-';
-                if (testId?.startsWith(avatarPrefix)) {
-                    quotedHandle = testId.slice(avatarPrefix.length);
-                }
+        if (!quotedHandle) {
+            const quotedLink = quoteContainer.querySelector('a[href*="/status/"]');
+            if (quotedLink) {
+                const href = quotedLink.getAttribute('href');
+                const match = href.match(/^\/([^/]+)\/status\/\d+/);
+                quotedHandle = match?.[1] || '';
             }
-            if (!quotedHandle) {
-                const quotedLink = quoteContainer.querySelector('a[href*="/status/"]');
-                if (quotedLink) {
-                    const href = quotedLink.getAttribute('href');
-                    const match = href.match(/^\/([^/]+)\/status\/\d+/);
-                    quotedHandle = match?.[1] || '';
-                }
-            }
-            if (!quotedHandle) {
-                const quotedUserName = quoteContainer.querySelector('div[data-testid="User-Name"]');
-                const handleText = Array.from(quotedUserName?.querySelectorAll('span') || [])
-                    .map(span => span.textContent?.trim() || '')
-                    .find(text => /^@[A-Za-z0-9_]{1,15}$/.test(text));
-                quotedHandle = handleText ? handleText.slice(1) : '';
-            }
-            handles.push(quotedHandle);
         }
+        if (!quotedHandle) {
+            const quotedUserName = quoteContainer.querySelector('div[data-testid="User-Name"]');
+            const handleText = Array.from(quotedUserName?.querySelectorAll('span') || [])
+                .map(span => span.textContent?.trim() || '')
+                .find(text => /^@[A-Za-z0-9_]{1,15}$/.test(text));
+            quotedHandle = handleText ? handleText.slice(1) : '';
+        }
+        handles.push(quotedHandle);
     }
-    return handles.length > 0 ? handles : [''];
+    return handles;
 }
 /**
  * Extracts website-card metadata rendered inside a tweet.
@@ -1017,12 +1032,13 @@ function extractWebsiteLinkPreviews(scopeElement, excludedContainer = null) {
 /** @returns {ParsedTweet} Plain content, without DOM references or rating state. */
 function parseTweet(tweetArticle) {
     const quote = getQuotedTweetContainer(tweetArticle);
-    const handles = getUserHandles(tweetArticle);
+    const handles = getUserHandles(tweetArticle, quote);
     const parseContent = (scope, handle, excluded = null) => {
         const own = selector => Array.from(scope.querySelectorAll(selector))
             .filter(element => !excluded?.contains(element));
         const time = own(PERMALINK_SELECTOR)[0];
         const link = time?.closest('a') || own('a[href*="/status/"]')[0];
+        const seenMedia = new Set();
         const media = own(`${MEDIA_IMG_SELECTOR}, ${MEDIA_VIDEO_SELECTOR}`)
             .filter(element => !element.src?.includes('/profile_images/'))
             .map(element => ({
@@ -1030,7 +1046,11 @@ function parseTweet(tweetArticle) {
                     /video_thumb/.test(element.src || '') ? 'video' : 'image',
                 url: element.tagName === 'VIDEO' ? element.poster : element.src,
                 alt: element.getAttribute('alt') || ''
-            })).filter(item => item.url);
+            })).filter(({ url }) => {
+                if (!url || seenMedia.has(url)) return false;
+                seenMedia.add(url);
+                return true;
+            });
         const engagement = {};
         const label = own('[role="group"][aria-label]')[0]?.getAttribute('aria-label') || '';
         for (const match of label.matchAll(/([\d,.]+[KM]?)\s+(repl(?:y|ies)|reposts?|likes?|bookmarks?|views?)/gi)) {
@@ -1039,12 +1059,12 @@ function parseTweet(tweetArticle) {
             engagement[key] = Math.round(parseFloat(count) * (/M$/i.test(count) ? 1e6 : /K$/i.test(count) ? 1e3 : 1));
         }
         return {
-            id: link?.getAttribute('href')?.match(/\/status\/(\d+)/)?.[1] || null,
+            id: scope === tweetArticle && !time ? null : link?.getAttribute('href')?.match(/\/status\/(\d+)/)?.[1] || null,
             author: { handle, name: extractVisibleTextWithEmoji(own('[data-testid="User-Name"] [dir="ltr"] span')[0]) },
             text: extractVisibleTextWithEmoji(own(TWEET_TEXT_SELECTOR)[0]),
             createdAt: time?.getAttribute('datetime') || null,
             url: link?.href || null,
-            media: media.filter((item, index) => media.findIndex(other => other.url === item.url) === index),
+            media,
             linkPreviews: extractWebsiteLinkPreviews(scope, excluded),
             engagement,
             quotedTweet: null,
@@ -1052,7 +1072,7 @@ function parseTweet(tweetArticle) {
         };
     };
     const tweet = parseContent(tweetArticle, handles[0], quote);
-    tweet.id = getTweetID(tweetArticle);
+    tweet.id ||= generatedTweetID(tweetArticle);
     if (quote) tweet.quotedTweet = parseContent(quote, handles[1] || '');
     const cell = tweetArticle.closest('[data-testid="cellInnerDiv"]');
     if (cell) cellTweets.set(cell, tweet);
@@ -1063,91 +1083,37 @@ function parseTweet(tweetArticle) {
  * @param {MutationRecord[]} mutationsList - List of observed mutations.
  */
 function handleMutations(mutationsList) {
-    let tweetsAdded = false;
-    let needsCleanup = false;
-    const shouldSkipProcessing = (element) => {
-        if (window.location.pathname.includes('/compose/')) return true;
-        if (!element) return true;
-        const tweetId = getTweetID(element);
-        if (tweetProcessingState.isScheduled(tweetId)) {
-            const indicator = ScoreIndicatorRegistry.get(tweetId);
-            if (indicator && indicator.status !== TweetRatingStatus.ERROR) {
-                return true;
-            }
-        }
-        return false;
-    };
+    const added = new Set();
+    let removed = false;
+    let conversationAdded = false;
+    const conversationSelector = 'div[aria-label^="Timeline: Conversation"]';
     for (const mutation of mutationsList) {
-        if (mutation.type === 'childList') {
-            if (mutation.addedNodes.length > 0) {
-                mutation.addedNodes.forEach(node => {
-                    if (node.nodeType === Node.ELEMENT_NODE) {
-                        let conversationTimeline = null;
-                        if (node.matches && node.matches('div[aria-label^="Timeline: Conversation"]')) {
-                            conversationTimeline = node;
-                        } else if (node.querySelector) {
-                            conversationTimeline = node.querySelector('div[aria-label^="Timeline: Conversation"]');
-                        }
-                        if (conversationTimeline) {
-                            console.log("[handleMutations] Conversation timeline detected. Triggering handleThreads.");
-                            setTimeout(handleThreads, 5);
-                        }
-                        if (node.matches && node.matches(TWEET_ARTICLE_SELECTOR)) {
-                            if (!shouldSkipProcessing(node)) {
-                                scheduleTweetProcessing(node);
-                                tweetsAdded = true;
-                            }
-                        }
-                        else if (node.querySelector) {
-                            const tweetsInside = node.querySelectorAll(TWEET_ARTICLE_SELECTOR);
-                            tweetsInside.forEach(tweet => {
-                                if (!shouldSkipProcessing(tweet)) {
-                                    scheduleTweetProcessing(tweet);
-                                    tweetsAdded = true;
-                                }
-                            });
-                        }
-                    }
-                });
-            }
-            if (mutation.removedNodes.length > 0) {
-                mutation.removedNodes.forEach(node => {
-                    if (node.nodeType === Node.ELEMENT_NODE) {
-                        if (filteredCells.has(node)) {
-                            return;
-                        }
-                        if (node.matches && node.matches(TWEET_ARTICLE_SELECTOR)) {
-                            const tweetId = getTweetID(node);
-                            if (tweetId) {
-                                ScoreIndicatorRegistry.get(tweetId)?.destroy();
-                                needsCleanup = true;
-                            }
-                        }
-                        else if (node.querySelectorAll) {
-                            const removedTweets = node.querySelectorAll(TWEET_ARTICLE_SELECTOR);
-                            removedTweets.forEach(tweet => {
-                                if (filteredCells.has(tweet.closest('[data-testid="cellInnerDiv"]'))) {
-                                    return;
-                                }
-                                const tweetId = getTweetID(tweet);
-                                if (tweetId) {
-                                    ScoreIndicatorRegistry.get(tweetId)?.destroy();
-                                    needsCleanup = true;
-                                }
-                            });
-                        }
-                    }
-                });
+        if (mutation.type !== 'childList') continue;
+        for (const node of mutation.removedNodes) {
+            if (node.nodeType !== Node.ELEMENT_NODE || filteredCells.has(node)) continue;
+            if (node.matches(TWEET_ARTICLE_SELECTOR) || node.querySelector(TWEET_ARTICLE_SELECTOR)) removed = true;
+        }
+        for (const node of mutation.addedNodes) {
+            if (node.nodeType !== Node.ELEMENT_NODE || !node.isConnected) continue;
+            if (node.matches(TWEET_ARTICLE_SELECTOR)) added.add(node);
+            else {
+                if (node.matches(conversationSelector) || node.querySelector(conversationSelector)) conversationAdded = true;
+                for (const tweet of node.querySelectorAll(TWEET_ARTICLE_SELECTOR)) added.add(tweet);
             }
         }
     }
-    if (tweetsAdded) {
-        setTimeout(() => {
-            applyFilteringToAll();
-        }, 100);
-    }
-    if (needsCleanup) {
-        ScoreIndicatorRegistry.cleanupOrphaned();
+    // A move within the timeline can appear as both a removal and an addition.
+    if (removed) ScoreIndicatorRegistry.cleanupOrphaned();
+    if (window.location.pathname.includes('/compose/')) return;
+    if (conversationAdded) handleThreads();
+    for (const article of added) {
+        const id = getTweetID(article);
+        const indicator = ScoreIndicatorRegistry.get(id);
+        if (indicator && tweetProcessingState.isScheduled(id) && indicator.status !== TweetRatingStatus.ERROR) {
+            indicator.ensureIndicatorAttached();
+            continue;
+        }
+        scheduleTweetProcessing(article);
     }
 }
 /**
@@ -1795,36 +1761,6 @@ class ScoreIndicator {
         this.isAuthorBlacklisted = false;
         this.indicatorElement = null;
         this.tooltipElement = null;
-        this.tooltipControls = null;
-        this.pinButton = null;
-        this.copyButton = null;
-        this.exportButton = null;
-        this.exportInstructionsElement = null;
-        this.tooltipCloseButton = null;
-        this.reasoningDropdown = null;
-        this.reasoningToggle = null;
-        this.reasoningArrow = null;
-        this.reasoningContent = null;
-        this.reasoningTextElement = null;
-        this.descriptionElement = null;
-        this.scoreTextElement = null;
-        this.followUpQuestionsTextElement = null;
-        this.scrollButton = null;
-        this.metadataElement = null;
-        this.conversationContainerElement = null;
-        this.followUpQuestionsElement = null;
-        this.customQuestionContainer = null;
-        this.customQuestionInput = null;
-        this.customQuestionButton = null;
-        this.attachImageButton = null;
-        this.refreshButton = null;
-        this.followUpImageContainer = null;
-        this.followUpImageInput = null;
-        this.metadataDropdown = null;
-        this.metadataToggle = null;
-        this.metadataArrow = null;
-        this.metadataContent = null;
-        this.tooltipScrollableContentElement = null;
         this.status = 'pending';
         this.score = null;
         this.description = '';
@@ -1845,23 +1781,10 @@ class ScoreIndicator {
         this.isFollowUpPending = false;
         this.editingTurnIndex = null;
         this._lastScrollPosition = 0;
-        this._boundHandlers = {
-            handleAttachImageClick: null,
-            handleKeyDown: null,
-            handleFollowUpTouchStart: null,
-            handleFollowUpTouchEnd: null,
-            handleConversationReasoningToggle: null,
-            handleConversationAction: null,
-            handleQuestionPaste: null
-        };
         this._boundMethodHandlers = Object.create(null);
         this._listenerTeardowns = [];
-        this.questionTexts = new WeakMap();
-        this.filePreviews = new Map();
-        this.expandedReasoningTurns = new Set();
         try {
-            this._createElements(tweetArticle);
-            this._addEventListeners();
+            this._createIndicator(tweetArticle);
             ScoreIndicatorRegistry.add(this.tweetId, this);
         } catch (error) {
             console.error(`[ScoreIndicator ${this.tweetId}] Failed initialization:`, error);
@@ -1869,22 +1792,30 @@ class ScoreIndicator {
             throw error;
         }
     }
-    /**
-     * Creates the indicator and tooltip DOM elements.
-     * @param {Element} initialTweetArticle - The article element to attach to initially.
-     */
-    _createElements(initialTweetArticle) {
+    _createIndicator(initialTweetArticle) {
         this.indicatorElement = document.createElement('button');
         this.indicatorElement.type = 'button';
         this.indicatorElement.className = 'score-indicator';
         this.indicatorElement.setAttribute('aria-label', 'Open TweetFilter AI score details');
         this.indicatorElement.title = 'Open TweetFilter AI score details';
-        initialTweetArticle.appendChild(this.indicatorElement);
-        this._attachIndicatorToMetadataRow(initialTweetArticle);
+        if (!this._attachIndicatorToMetadataRow(initialTweetArticle)) initialTweetArticle.appendChild(this.indicatorElement);
+        if (isMobileDevice()) this.indicatorElement.classList.add('mobile-indicator');
+        this._updateIndicatorUI();
+        this._registerDomListener(this.indicatorElement, 'pointerenter', this._getBoundMethodHandler('_handleMouseEnter'));
+        this._registerDomListener(this.indicatorElement, 'pointerleave', this._getBoundMethodHandler('_handleMouseLeave'));
+        this._registerDomListener(this.indicatorElement, 'click', this._getBoundMethodHandler('_handleIndicatorClick'));
+    }
+    // Most timeline scores are never opened. Render the latest state on first use.
+    _createTooltip() {
+        this._boundHandlers = {};
+        this.questionTexts = new WeakMap();
+        this.filePreviews = new Map();
+        this.expandedReasoningTurns = new Set();
         this.tooltipElement = document.createElement('div');
         this.tooltipElement.className = 'score-description';
         this.tooltipElement.style.display = 'none';
         if (isMobileDevice()) {
+            this.tooltipElement.classList.add('mobile-tooltip');
             this.tooltipElement.style.touchAction = 'pan-x pan-y pinch-zoom';
         }
         this.tooltipControls = document.createElement('div');
@@ -2029,27 +1960,6 @@ class ScoreIndicator {
             }
         }
         this.customQuestionContainer.appendChild(this.customQuestionButton);
-        if (isMobileDevice() && this.customQuestionInput) {
-            const initialScroll = this.tooltipScrollableContentElement?.scrollTop || 0;
-            setTimeout(() => {
-                if (!this.customQuestionInput || !this.tooltipScrollableContentElement) {
-                    return;
-                }
-                const preventScroll = (e) => {
-                    this.tooltipScrollableContentElement.scrollTop = initialScroll;
-                    e.preventDefault();
-                };
-                this.tooltipScrollableContentElement.addEventListener('scroll', preventScroll, { passive: false });
-                this.customQuestionInput.focus({ preventScroll: true });
-                this.customQuestionInput.blur();
-                setTimeout(() => {
-                    this.tooltipScrollableContentElement?.removeEventListener('scroll', preventScroll);
-                    if (this.tooltipScrollableContentElement) {
-                        this.tooltipScrollableContentElement.scrollTop = initialScroll;
-                    }
-                }, 100);
-            }, 50);
-        }
         if (supportsImages) {
             this.followUpImageContainer = document.createElement('div');
             this.followUpImageContainer.className = 'tooltip-follow-up-image-preview-container';
@@ -2086,11 +1996,8 @@ class ScoreIndicator {
         bottomSpacer.className = 'tooltip-bottom-spacer';
         this.tooltipScrollableContentElement.appendChild(bottomSpacer);
         document.body.appendChild(this.tooltipElement);
-        if (isMobileDevice()) {
-            this.indicatorElement?.classList.add('mobile-indicator');
-            this.tooltipElement?.classList.add('mobile-tooltip');
-        }
-        this._updateIndicatorUI();
+        this._addTooltipListeners();
+        if (this.isPinned) this.pin();
         this._updateTooltipUI();
         this.autoScrollConversation = true;
         if (this.conversationContainerElement) {
@@ -2195,68 +2102,6 @@ class ScoreIndicator {
         }
     }
     /**
-     * Simulates initial tap events on mobile interactive elements to bypass
-     * the first-tap scrolling issue that occurs on some mobile browsers.
-     * @private
-     */
-    _simulateInitialMobileTaps() {
-        setTimeout(() => {
-            const elementsToTap = [
-                this.customQuestionInput,
-                this.customQuestionButton,
-                this.reasoningToggle,
-                this.metadataToggle
-            ].filter(el => el);
-            elementsToTap.forEach(element => {
-                try {
-                    const touchEvent = new TouchEvent('touchstart', {
-                        bubbles: true,
-                        cancelable: true,
-                        view: window,
-                        touches: [new Touch({
-                            identifier: Date.now(),
-                            target: element,
-                            clientX: 0,
-                            clientY: 0,
-                            screenX: 0,
-                            screenY: 0,
-                            pageX: 0,
-                            pageY: 0,
-                        })]
-                    });
-                    element.dispatchEvent(touchEvent);
-                    const touchEndEvent = new TouchEvent('touchend', {
-                        bubbles: true,
-                        cancelable: true,
-                        view: window,
-                        changedTouches: [new Touch({
-                            identifier: Date.now(),
-                            target: element,
-                            clientX: 0,
-                            clientY: 0,
-                            screenX: 0,
-                            screenY: 0,
-                            pageX: 0,
-                            pageY: 0,
-                        })]
-                    });
-                    element.dispatchEvent(touchEndEvent);
-                } catch (e) {
-                    try {
-                        const event = document.createEvent('TouchEvent');
-                        event.initTouchEvent('touchstart', true, true);
-                        element.dispatchEvent(event);
-                    } catch (fallbackError) {
-                        element.click();
-                        if (element.blur) {
-                            element.blur();
-                        }
-                    }
-                }
-            });
-        }, 100);
-    }
-    /**
      * Returns a memoized instance-bound handler for a class method.
      * @param {string} methodName
      * @returns {Function}
@@ -2302,12 +2147,7 @@ class ScoreIndicator {
         }
         this._listenerTeardowns = [];
     }
-    /** Adds necessary event listeners to the indicator and tooltip. */
-    _addEventListeners() {
-        if (!this.indicatorElement || !this.tooltipElement) return;
-        this._registerDomListener(this.indicatorElement, 'pointerenter', this._getBoundMethodHandler('_handleMouseEnter'));
-        this._registerDomListener(this.indicatorElement, 'pointerleave', this._getBoundMethodHandler('_handleMouseLeave'));
-        this._registerDomListener(this.indicatorElement, 'click', this._getBoundMethodHandler('_handleIndicatorClick'));
+    _addTooltipListeners() {
         this._registerDomListener(this.tooltipElement, 'pointerenter', this._getBoundMethodHandler('_handleTooltipMouseEnter'));
         this._registerDomListener(this.tooltipElement, 'pointerleave', this._getBoundMethodHandler('_handleTooltipMouseLeave'));
         this._registerDomListener(this.tooltipScrollableContentElement, 'scroll', this._getBoundMethodHandler('_handleTooltipScroll'));
@@ -2904,9 +2744,7 @@ class ScoreIndicator {
         this.isFollowUpPending = true;
         this.currentFollowUpSource = 'revision';
         this._setFollowUpControlsDisabled(true, isReroll ? 'Rerolling...' : 'Resubmitting...');
-        const currentCache = tweetCache.get(this.tweetId) || {};
         tweetCache.set(this.tweetId, {
-            ...currentCache,
             qaConversationHistory: historyPrefix,
             lastAnswer: '',
             questions: [],
@@ -3256,7 +3094,6 @@ class ScoreIndicator {
         const userApiMessage = { role: "user", content: userMessageContentForHistory };
         const historyForApiCall = [...this.qaConversationHistory, userApiMessage];
         this._clearFollowUpImage();
-        this._updateTooltipUI();
         this.questions = [];
         this._updateTooltipUI();
         const currentArticle = this.findCurrentArticleElement();
@@ -3411,7 +3248,7 @@ class ScoreIndicator {
         }
     }
     _clearFollowUpImage() {
-        this.filePreviews.clear();
+        this.filePreviews?.clear();
         this.uploadedImageDataUrls = [];
         if (this.followUpImageContainer) {
             this.followUpImageContainer.innerHTML = '';
@@ -3536,8 +3373,8 @@ class ScoreIndicator {
             this.metadataContent.style.maxHeight = '0';
             this.metadataContent.style.padding = '0 10px';
         }
-        if (this.tooltipElement) {
-        }
+        this.expandedReasoningTurns?.clear();
+        if (this.tooltipElement) this.tooltipElement.dataset.autoScroll = 'true';
         if (this.tooltipScrollableContentElement) {
             this.tooltipScrollableContentElement.scrollTop = 0;
         }
@@ -3663,8 +3500,9 @@ class ScoreIndicator {
         const scoreChanged = score !== null && this.score !== score;
         const descriptionChanged = description !== '' && this.description !== description;
         const reasoningChanged = reasoning !== '' && this.reasoning !== reasoning;
-        const metadataChanged = metadata !== null && JSON.stringify(this.metadata) !== JSON.stringify(metadata);
-        const questionsChanged = questions !== undefined && JSON.stringify(this.questions) !== JSON.stringify(questions);
+        const metadataChanged = metadata !== null && metadata !== this.metadata;
+        const questionsChanged = questions !== undefined &&
+            (questions.length !== this.questions.length || questions.some((value, i) => value !== this.questions[i]));
         if (!statusChanged && !scoreChanged && !descriptionChanged && !reasoningChanged && !metadataChanged && !questionsChanged) {
             return;
         }
@@ -3679,12 +3517,8 @@ class ScoreIndicator {
         if (metadataChanged) this.metadata = metadata;
         if (questionsChanged) this.questions = questions;
         if (statusChanged) {
-            const shouldAutoScroll = (this.status === TweetRatingStatus.PENDING || this.status === TweetRatingStatus.STREAMING);
-            if (this.autoScroll !== shouldAutoScroll) {
-                this.autoScroll = shouldAutoScroll;
-                if (this.tooltipElement) {
-                }
-            }
+            this.autoScroll = isActiveTweetStatus(this.status);
+            if (this.tooltipElement) this.tooltipElement.dataset.autoScroll = String(this.autoScroll);
         }
         if (statusChanged || scoreChanged) {
             this._updateIndicatorUI();
@@ -3697,7 +3531,8 @@ class ScoreIndicator {
     }
     /** Shows the tooltip and positions it correctly. */
     show() {
-        if (!this.tooltipElement) return;
+        if (!this.indicatorElement) return;
+        if (!this.tooltipElement) this._createTooltip();
         this.isVisible = true;
         this.tooltipElement.style.display = 'flex';
         this._setPosition();
@@ -3760,7 +3595,7 @@ class ScoreIndicator {
         this.indicatorElement?.remove();
         this.tooltipElement?.remove();
         ScoreIndicatorRegistry.remove(this.tweetId);
-        this.filePreviews.clear();
+        this.filePreviews?.clear();
         this.tweetArticle = null;
         this.indicatorElement = null;
         this.tooltipElement = null;
@@ -3802,6 +3637,7 @@ class ScoreIndicator {
     }
     /** Finds the current DOM element for the tweet article based on tweetId. */
     findCurrentArticleElement() {
+        if (this.tweetArticle?.isConnected && getTweetID(this.tweetArticle) === this.tweetId) return this.tweetArticle;
         const timeline = document.querySelector('main') || document.querySelector('div[data-testid="primaryColumn"]');
         if (!timeline) return null;
         const linkSelector = `a[href*="/status/${this.tweetId}"]`;
@@ -3985,15 +3821,8 @@ class ScoreIndicator {
             }
         }
         this._syncConversationHistoryApiIndices();
-        if (this.isPinned) {
-            this.pinButton.innerHTML = '📍';
-            this.pinButton.setAttribute('aria-label', 'Unpin score details');
-            this.tooltipElement?.classList.add('pinned');
-        } else {
-            this.pinButton.innerHTML = '📌';
-            this.pinButton.setAttribute('aria-label', 'Pin score details');
-            this.tooltipElement?.classList.remove('pinned');
-        }
+        if (this.tooltipElement && this.isPinned) this.pin();
+        else if (this.tooltipElement?.classList.contains('pinned')) this.unpin();
         this._updateIndicatorUI();
         this._updateTooltipUI();
     }
@@ -4070,7 +3899,7 @@ class ScoreIndicator {
     _performConversationAutoScroll() {
         if (!this.conversationContainerElement || !this.autoScrollConversation) return;
         requestAnimationFrame(() => {
-            this.conversationContainerElement.scrollTo({
+            this.conversationContainerElement?.scrollTo({
                 top: this.conversationContainerElement.scrollHeight,
                 behavior: 'instant'
             });
@@ -4091,10 +3920,9 @@ const ScoreIndicatorRegistry = {
             console.error("[Registry] Attempted to get instance with invalid tweetId:", tweetId);
             return null;
         }
-        if (this.managers.has(tweetId)) {
-            const existingManager = this.managers.get(tweetId);
-            return existingManager;
-        } else if (tweetArticle) {
+        const manager = this.managers.get(tweetId);
+        if (manager) return manager;
+        if (tweetArticle) {
             try {
                 tweetArticle.querySelector('.score-indicator')?.remove();
                 return new ScoreIndicator(tweetArticle);
@@ -4121,29 +3949,18 @@ const ScoreIndicatorRegistry = {
      * @param {string} tweetId
      */
     remove(tweetId) {
-        if (this.managers.has(tweetId)) {
-            this.managers.delete(tweetId);
+        if (this.managers.delete(tweetId)) {
+            tweetProcessingState.clear(tweetId);
+            tweetProcessingState.resetRetries(tweetId);
+            pendingThreadTweets.delete(tweetId);
         }
     },
     /**
      * Cleans up managers whose corresponding tweet articles are no longer in the main timeline DOM.
      */
     cleanupOrphaned() {
-        let removedCount = 0;
-        const observedTimeline = document.querySelector('main') || document.querySelector('div[data-testid="primaryColumn"]');
-        if (!observedTimeline) return;
-        const visibleTweetIds = new Set();
-        observedTimeline.querySelectorAll('article[data-testid="tweet"]').forEach(article => {
-            const id = getTweetID(article);
-            if (id) visibleTweetIds.add(id);
-        });
-        for (const [tweetId, manager] of this.managers.entries()) {
-            const isConnected = manager.indicatorElement?.isConnected;
-            const isVisible = visibleTweetIds.has(tweetId);
-            if (!isConnected || !isVisible) {
-                manager.destroy();
-                removedCount++;
-            }
+        for (const manager of this.managers.values()) {
+            if (!manager.indicatorElement?.isConnected || !manager.tweetArticle?.isConnected) manager.destroy();
         }
     },
     /**
@@ -4151,7 +3968,7 @@ const ScoreIndicatorRegistry = {
      */
     destroyAll() {
         console.log(`[Registry] Destroying all ${this.managers.size} indicators.`);
-        [...this.managers.values()].forEach(manager => manager.destroy());
+        for (const manager of this.managers.values()) manager.destroy();
         this.managers.clear();
     }
 };
@@ -4217,12 +4034,7 @@ function toggleElementVisibility(element, toggleButton, openText, closedText) {
  * Injects the UI elements from the HTML resource into the page.
  */
 function injectUI() {
-    let menuHTML;
-    if (typeof MENU !== 'undefined' && MENU) {
-        menuHTML = MENU;
-    } else {
-        menuHTML = browserGet('menuHTML');
-    }
+    const menuHTML = typeof MENU === 'undefined' ? GM_getResourceText('MENU_HTML') : MENU;
     if (!menuHTML) {
         console.error('Failed to load Menu.html resource!');
         showStatus('Error: Could not load UI components.');
@@ -4383,7 +4195,6 @@ function saveApiKey() {
         }
         browserSet('openrouter-api-key', apiKey);
         showStatus('API key saved successfully!');
-        fetchAvailableModels();
         location.reload();
     } else {
         showStatus('Please enter a valid API key');
@@ -4399,7 +4210,7 @@ function exportCacheToJson() {
     }
     try {
         const cacheData = tweetCache.cache;
-        if (!cacheData || Object.keys(cacheData).length === 0) {
+        if (!tweetCache.size) {
             showStatus('Cache is empty. Nothing to export.', 'warning');
             return;
         }
@@ -4415,7 +4226,7 @@ function exportCacheToJson() {
         link.click();
         document.body.removeChild(link);
         URL.revokeObjectURL(url);
-        showStatus(`Cache exported successfully (${Object.keys(cacheData).length} items).`);
+        showStatus(`Cache exported successfully (${tweetCache.size} items).`);
     } catch (error) {
         console.error('Error exporting cache:', error);
         showStatus('Error exporting cache. Check console for details.', 'error');
@@ -4425,7 +4236,7 @@ function exportCacheToJson() {
 function clearTweetRatingsAndRefreshUI() {
     if (isMobileDevice() || confirm('Are you sure you want to clear all cached tweet ratings?')) {
         tweetCache.clear(true);
-        tweetProcessingState.resetPending();
+        tweetProcessingState.clearAll();
         threadRelationships = {};
         pendingThreadTweets.clear();
         browserSet('threadRelationships', '{}');
@@ -4768,11 +4579,8 @@ function refreshModelsUI() {
     const modelSelectContainer = document.getElementById('model-select-container');
     const imageModelSelectContainer = document.getElementById('image-model-select-container');
     const modelFamilyFilterSelect = document.getElementById('model-family-filter');
-    listedModels = [...availableModels];
-    if (!showFreeModels) {
-        listedModels = listedModels.filter(model => !getModelSlug(model).endsWith(':free'));
-    }
-    listedModels.sort((a, b) => (Number(b.created) || 0) - (Number(a.created) || 0));
+    const listedModels = showFreeModels ? availableModels :
+        availableModels.filter(model => !getModelSlug(model).endsWith(':free'));
     syncModelFamilyFilterOptions(modelFamilyFilterSelect);
     const familyFilteredModels = modelFamilyFilter
         ? listedModels.filter(model => getModelProvider(model) === modelFamilyFilter)
@@ -4871,45 +4679,51 @@ function createCustomSelect(container, id, options, initialSelectedValue, onChan
     searchInput.placeholder = searchPlaceholder || 'Search...';
     searchField.appendChild(searchInput);
     selectItems.appendChild(searchField);
-    function renderOptions(filter = '') {
-        while (selectItems.childNodes.length > 1) {
-            selectItems.removeChild(selectItems.lastChild);
-        }
-        const filteredOptions = options.filter(opt =>
-            opt.label.toLowerCase().includes(filter.toLowerCase())
-        );
-        if (filteredOptions.length === 0) {
-            const noResults = document.createElement('div');
-            noResults.textContent = 'No matches found';
-            noResults.style.cssText = 'opacity: 0.7; font-style: italic; padding: 10px; text-align: center; cursor: default;';
-            selectItems.appendChild(noResults);
-        }
-        filteredOptions.forEach(option => {
-            const optionDiv = document.createElement('div');
-            optionDiv.textContent = option.label;
-            if (option.value === currentSelectedValue) {
-                optionDiv.classList.add('same-as-selected');
-            }
-            optionDiv.addEventListener('click', (e) => {
-                e.stopPropagation();
-                currentSelectedValue = option.value;
-                selectSelected.textContent = option.label;
-                selectItems.style.display = 'none';
-                selectSelected.classList.remove('select-arrow-active');
-                selectItems.querySelectorAll('.same-as-selected').forEach(div => div.classList.remove('same-as-selected'));
-                optionDiv.classList.add('same-as-selected');
-                onChange(currentSelectedValue);
+    // Build options only when opened. Reuse their nodes as the search changes.
+    function renderOptions() {
+        if (selectItems.lastElementChild === searchField) {
+            const fragment = document.createDocumentFragment();
+            options.forEach((option, index) => {
+                const node = document.createElement('div');
+                node.textContent = option.label;
+                node.dataset.index = index;
+                if (option.value === currentSelectedValue) node.classList.add('same-as-selected');
+                fragment.appendChild(node);
             });
-            selectItems.appendChild(optionDiv);
-        });
+            const empty = document.createElement('div');
+            empty.textContent = 'No matches found';
+            fragment.appendChild(empty);
+            selectItems.appendChild(fragment);
+        }
+        const filter = searchInput.value.toLowerCase();
+        let matches = 0;
+        let node = searchField.nextElementSibling;
+        for (const option of options) {
+            const match = !filter || option.label.toLowerCase().includes(filter);
+            if (node.hidden === match) node.hidden = !match;
+            if (match) matches++;
+            node = node.nextElementSibling;
+        }
+        node.hidden = matches > 0;
     }
+    selectItems.addEventListener('click', event => {
+        const option = options[event.target.dataset.index];
+        if (!option) return;
+        event.stopPropagation();
+        currentSelectedValue = option.value;
+        selectSelected.textContent = option.label;
+        selectItems.style.display = 'none';
+        selectSelected.classList.remove('select-arrow-active');
+        selectItems.querySelector('.same-as-selected')?.classList.remove('same-as-selected');
+        event.target.classList.add('same-as-selected');
+        onChange(currentSelectedValue);
+    });
     const initialOption = options.find(opt => opt.value === currentSelectedValue);
     selectSelected.textContent = initialOption ? initialOption.label : 'Select an option';
     customSelect.appendChild(selectSelected);
     customSelect.appendChild(selectItems);
     container.appendChild(customSelect);
-    renderOptions();
-    searchInput.addEventListener('input', () => renderOptions(searchInput.value));
+    searchInput.addEventListener('input', renderOptions);
     searchInput.addEventListener('click', e => e.stopPropagation());
     selectSelected.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -4920,7 +4734,7 @@ function createCustomSelect(container, id, options, initialSelectedValue, onChan
         if (isHidden) {
             searchInput.focus();
             searchInput.select();
-            renderOptions(searchInput.value);
+            renderOptions();
         }
     });
 }
@@ -4939,7 +4753,6 @@ function closeAllSelectBoxes(exceptThisOne = null) {
  */
 function resetSettings(noconfirm = false) {
     if (noconfirm || confirm('Are you sure you want to reset all settings to their default values? This will not clear your cached ratings, blacklisted handles, or instruction history.')) {
-        tweetCache.clear();
         const preservedHandles = [...blacklistedHandles];
         const defaults = appSettings.reset();
         selectedModel = defaults.selectedModel;
@@ -4961,7 +4774,7 @@ function resetSettings(noconfirm = false) {
         currentFilterThreshold = defaults.filterThreshold;
         userDefinedInstructions = defaults.userDefinedInstructions;
         refreshSettingsUI();
-        fetchAvailableModels();
+        rememberSelectedModelImageSupport();
         showStatus('Settings reset to defaults');
     }
 }
@@ -5000,7 +4813,6 @@ function initialiseUI() {
     if (!uiContainer) return;
     initializeEventListeners(uiContainer);
     refreshSettingsUI();
-    fetchAvailableModels();
     initializeFloatingCacheStats();
     setInterval(updateCacheStatsUI, 3000);
     if (!window.activeStreamingRequests) window.activeStreamingRequests = {};
@@ -5037,18 +4849,20 @@ function initializeFloatingCacheStats() {
     updateCacheStatsUI();
 }
     // ----- ratingEngine.js -----
-/** Captures content before removing filtered cells; ratings live in the registry/cache. */
-function filterSingleTweet(tweetArticle, saveCacheImmediately = true) {
+function cacheTweetContent(tweet, extra) {
+    tweetCache.set(tweet.id, {
+        tweet, authorHandle: tweet.author.handle, individualTweetText: tweet.text,
+        individualMediaUrls: collectRatingImageUrls([], { tweet, ancestors: [] }),
+        ...extra
+    });
+}
+/** Reuse the content already captured for a completed request. */
+function filterSingleTweet(tweetArticle, capturedTweet = null) {
     const cell = tweetArticle.closest('[data-testid="cellInnerDiv"]');
     if (!cell) return;
-    const tweet = parseTweet(tweetArticle);
+    const tweet = capturedTweet || parseTweet(tweetArticle);
     const authorHandle = tweet.author.handle;
-    tweetCache.set(tweet.id, {
-        tweet,
-        authorHandle,
-        individualTweetText: tweet.text,
-        individualMediaUrls: collectRatingImageUrls([], { tweet, ancestors: [] })
-    }, saveCacheImmediately);
+    if (!capturedTweet) cacheTweetContent(tweet);
     if (adAuthorCache.has(authorHandle) || isAd(tweetArticle)) {
         ScoreIndicatorRegistry.get(tweet.id)?.destroy();
         filteredCells.add(cell);
@@ -5058,7 +4872,7 @@ function filterSingleTweet(tweetArticle, saveCacheImmediately = true) {
     const indicator = ScoreIndicatorRegistry.get(tweet.id, tweetArticle);
     const keep = isUserBlacklisted(authorHandle);
     indicator?.setAuthorBlacklistState(keep);
-    const score = indicator?.score ?? tweetCache.get(tweet.id)?.score;
+    const score = indicator?.score ?? tweetCache.scoreOf(tweet.id);
     if (!keep && score != null && !isActiveTweetStatus(indicator?.status) &&
         score < appSettings.getInteger('filterThreshold')) {
         indicator?.destroy();
@@ -5070,53 +4884,21 @@ function filterSingleTweet(tweetArticle, saveCacheImmediately = true) {
         indicator?.refreshIndicatorUI();
     }
 }
-/**
- * Applies a cached rating (if available) to a tweet article.
- * Also sets the rating status to 'rated' and updates the indicator.
- * @param {Element} tweetArticle - The tweet element.
- * @returns {boolean} True if a cached rating was applied.
- */
-function applyTweetCachedRating(tweetArticle) {
-    const tweetId = getTweetID(tweetArticle);
-    const cachedRating = tweetCache.get(tweetId);
-    if (cachedRating) {
-        const hasCachedConversation = Array.isArray(cachedRating.qaConversationHistory) &&
-            cachedRating.qaConversationHistory.some(message => message.role === 'system');
-        if (cachedRating.score === null &&
-            cachedRating.streaming !== true &&
-            hasCachedConversation &&
-            !appSettings.getBoolean('enableAutoRating')) {
-            const indicatorInstance = ScoreIndicatorRegistry.get(tweetId, tweetArticle);
-            if (!indicatorInstance) {
-                return false;
-            }
-            indicatorInstance.rehydrateFromCache({
-                ...cachedRating,
-                status: TweetRatingStatus.MANUAL,
-                description: cachedRating.description || 'This tweet has not been rated yet.'
-            });
-            filterSingleTweet(tweetArticle);
-            tweetProcessingState.resetRetries(tweetId);
-            return true;
-        }
-        if (cachedRating.streaming === true &&
-            (cachedRating.score === undefined || cachedRating.score === null)) {
-            return false;
-        }
-        if (cachedRating.score !== undefined && cachedRating.score !== null) {
-            const indicatorInstance = ScoreIndicatorRegistry.get(tweetId, tweetArticle);
-            if (indicatorInstance) {
-                indicatorInstance.rehydrateFromCache(cachedRating);
-            } else {
-                console.warn(`[applyTweetCachedRating] Could not get/create ScoreIndicator for ${tweetId} to apply cached rating.`);
-                return false;
-            }
-            filterSingleTweet(tweetArticle);
-            tweetProcessingState.resetRetries(tweetId);
-            return true;
-        }
+function applyTweetCachedRating(tweetArticle, tweetId) {
+    const cached = tweetCache.get(tweetId);
+    if (!cached || cached.streaming) return false;
+    if (cached.score == null) {
+        if (appSettings.getBoolean('enableAutoRating') ||
+            !cached.qaConversationHistory.some(message => message.role === 'system')) return false;
+        cached.status = TweetRatingStatus.MANUAL;
+        cached.description ||= 'This tweet has not been rated yet.';
     }
-    return false;
+    const indicator = ScoreIndicatorRegistry.get(tweetId, tweetArticle);
+    if (!indicator) return false;
+    indicator.rehydrateFromCache(cached);
+    filterSingleTweet(tweetArticle);
+    tweetProcessingState.resetRetries(tweetId);
+    return true;
 }
 /**
  * Checks if a given user handle is in the blacklist.
@@ -5129,187 +4911,53 @@ function isUserBlacklisted(handle) {
     return blacklistedHandles.some(h => h.toLowerCase().trim() === handle);
 }
 const getFullContextPromises = new Map();
-function isValidFinalState(status) {
-    return isFinalTweetStatus(status);
-}
-function isValidInterimState(status) {
-    return isActiveTweetStatus(status);
-}
 async function delayedProcessTweet(tweetArticle, tweetId, authorHandle, saveCacheImmediately = true) {
-    let processingSuccessful = false;
+    const indicator = ScoreIndicatorRegistry.get(tweetId);
+    if (!indicator) return;
+    let capturedTweet;
+    let success = false;
     try {
         const apiKey = browserGet('openrouter-api-key', '');
-        if (apiKey) {
-            let score = 5;
-            let description = "";
-            let reasoning = "";
-            let questions = [];
-            let lastAnswer = "";
-            try {
-                const context = await getFullContext(tweetArticle, tweetId, apiKey, saveCacheImmediately);
-                if (!context) {
-                    throw new Error("Failed to get tweet context");
-                }
-                const mediaURLs = collectRatingImageUrls([], context);
-                const hasPotentialImageContainers = tweetArticle.querySelector('div[data-testid="tweetPhoto"], div[data-testid="videoPlayer"]');
-                const imageDescriptionsEnabled = browserGet('enableImageDescriptions', false);
-                if (hasPotentialImageContainers && mediaURLs.length === 0 && (imageDescriptionsEnabled || modelSupportsImages(selectedModel))) {
-                    console.warn(`Tweet ${tweetId}: Potential media containers found in DOM, but no media content (URLs or video descriptions) was extracted by getFullContext.`);
-                }
-                if (context) {
-                    try {
-                        const currentCache = tweetCache.get(tweetId);
-                        const isCached = currentCache &&
-                            !currentCache.streaming &&
-                            currentCache.score !== undefined &&
-                            currentCache.score !== null;
-                        if (isCached) {
-                            score = currentCache.score;
-                            description = currentCache.description || "";
-                            reasoning = currentCache.reasoning || "";
-                            questions = currentCache.questions || [];
-                            lastAnswer = currentCache.lastAnswer || "";
-                            const mediaUrls = currentCache.mediaUrls || [];
-                            processingSuccessful = true;
-                            console.log(`Using valid cache entry found for ${tweetId} before API call.`);
-                            ScoreIndicatorRegistry.get(tweetId, tweetArticle)?.update({
-                                status: currentCache.fromStorage ? TweetRatingStatus.CACHED : TweetRatingStatus.RATED,
-                                score: score,
-                                description: description,
-                                reasoning: reasoning,
-                                questions: questions,
-                                lastAnswer: lastAnswer,
-                                metadata: currentCache.metadata || null,
-                                mediaUrls: mediaUrls
-                            });
-                            filterSingleTweet(tweetArticle, saveCacheImmediately);
-                            tweetProcessingState.resetRetries(tweetId);
-                            return;
-                        }
-                        const rating = await rateTweetWithOpenRouter(context, tweetId, apiKey, mediaURLs, 3, tweetArticle, authorHandle, saveCacheImmediately);
-                        score = rating.score;
-                        description = rating.content;
-                        reasoning = rating.reasoning || '';
-                        questions = rating.questions || [];
-                        lastAnswer = "";
-                        let finalStatus = rating.error ? TweetRatingStatus.ERROR : TweetRatingStatus.RATED;
-                        if (!rating.error) {
-                            const cacheEntry = tweetCache.get(tweetId);
-                            if (cacheEntry && cacheEntry.fromStorage) {
-                                finalStatus = TweetRatingStatus.CACHED;
-                            } else if (rating.cached) {
-                                finalStatus = TweetRatingStatus.CACHED;
-                            }
-                        }
-                        ScoreIndicatorRegistry.get(tweetId, tweetArticle)?.update({
-                            status: finalStatus,
-                            score: score,
-                            description: description,
-                            reasoning: reasoning,
-                            questions: questions,
-                            lastAnswer: lastAnswer,
-                            metadata: rating.metadata || null,
-                            mediaUrls: mediaURLs
-                        });
-                        processingSuccessful = !rating.error;
-                        filterSingleTweet(tweetArticle, saveCacheImmediately);
-                        if (processingSuccessful) {
-                            tweetProcessingState.resetRetries(tweetId);
-                        }
-                        return;
-                    } catch (apiError) {
-                        console.error(`API error processing tweet ${tweetId}:`, apiError);
-                        score = 5;
-                        description = `API Error: ${apiError.message}`;
-                        reasoning = '';
-                        questions = [];
-                        lastAnswer = '';
-                        processingSuccessful = false;
-                        ScoreIndicatorRegistry.get(tweetId, tweetArticle)?.update({
-                            status: TweetRatingStatus.ERROR,
-                            score: score,
-                            description: description,
-                            questions: [],
-                            lastAnswer: ""
-                        });
-                        const errorCacheEntry = tweetCache.get(tweetId) || {};
-                        const errorUpdate = {
-                            ...errorCacheEntry,
-                            score: score,
-                            description: description,
-                            reasoning: reasoning,
-                            questions: questions,
-                            lastAnswer: lastAnswer,
-                            streaming: false,
-                            timestamp: Date.now()
-                        };
-                        tweetCache.set(tweetId, errorUpdate, saveCacheImmediately);
-                        filterSingleTweet(tweetArticle, saveCacheImmediately);
-                        return;
-                    }
-                }
-                filterSingleTweet(tweetArticle, saveCacheImmediately);
-            } catch (error) {
-                console.error(`Generic error processing tweet ${tweetId}: ${error}`, error.stack);
-                if (error.message === "Media content not extracted despite presence of media containers.") {
-                    if (tweetCache.has(tweetId)) {
-                        tweetCache.delete(tweetId);
-                        console.log(`[delayedProcessTweet] Deleted cache for ${tweetId} due to media extraction failure.`);
-                    }
-                }
-                ScoreIndicatorRegistry.get(tweetId, tweetArticle)?.update({
-                    status: TweetRatingStatus.ERROR,
-                    score: 5,
-                    description: "Error during processing: " + error.message,
-                    questions: [],
-                    lastAnswer: ""
-                });
-                processingSuccessful = false;
-            } finally {
-                if (!processingSuccessful) {
-                    tweetProcessingState.clear(tweetId);
-                }
-            }
+        if (!apiKey) {
+            indicator.update({ status: TweetRatingStatus.ERROR, score: 9, description: 'No API key', questions: [] });
+            success = true;
         } else {
-            ScoreIndicatorRegistry.get(tweetId, tweetArticle)?.update({
-                status: TweetRatingStatus.ERROR,
-                score: 9,
-                description: "No API key",
-                questions: [],
-                lastAnswer: ""
-            });
-            processingSuccessful = true;
-            tweetProcessingState.resetRetries(tweetId);
-        }
-        filterSingleTweet(tweetArticle, saveCacheImmediately);
-        return;
-    } catch (error) {
-        console.error(`Error processing tweet ${tweetId}:`, error);
-        const indicatorInstance = ScoreIndicatorRegistry.get(tweetId);
-        if (indicatorInstance) {
-            indicatorInstance.update({
-                status: TweetRatingStatus.ERROR,
-                score: 5,
-                description: "Error during processing: " + error.message,
-                questions: [],
-                lastAnswer: ""
-            });
-        }
-        filterSingleTweet(tweetArticle, saveCacheImmediately);
-        processingSuccessful = false;
-    } finally {
-        if (!processingSuccessful) {
-            tweetProcessingState.clear(tweetId);
-            const indicatorInstance = ScoreIndicatorRegistry.get(tweetId);
-            if (indicatorInstance && !isValidFinalState(indicatorInstance.status) && tweetProcessingState.shouldRetry(tweetId)) {
-                console.log(`Tweet ${tweetId} processing failed, will retry later`);
-                setTimeout(() => {
-                    if (!isValidFinalState(ScoreIndicatorRegistry.get(tweetId)?.status)) {
-                        scheduleTweetProcessing(tweetArticle, saveCacheImmediately);
-                    }
-                }, PROCESSING_DELAY_MS * 2);
+            const context = await getFullContext(tweetArticle, tweetId, apiKey);
+            capturedTweet = context.tweet;
+            if (ScoreIndicatorRegistry.get(tweetId) !== indicator) return;
+            // Another request may have finished while the context was being collected.
+            if (tweetCache.hasCompleteRating(tweetId)) {
+                indicator.rehydrateFromCache(tweetCache.get(tweetId));
+                success = true;
+            } else {
+                const media = collectRatingImageUrls([], context);
+                const rating = await rateTweetWithOpenRouter(context, tweetId, apiKey, media, 3, tweetArticle, authorHandle, saveCacheImmediately);
+                if (ScoreIndicatorRegistry.get(tweetId) !== indicator) return;
+                success = !rating.error;
+                indicator.update({
+                    status: rating.error ? TweetRatingStatus.ERROR : rating.cached ? TweetRatingStatus.CACHED : TweetRatingStatus.RATED,
+                    score: rating.score, description: rating.content, reasoning: rating.reasoning || '',
+                    questions: rating.questions || [], metadata: rating.metadata || null
+                });
             }
         }
+    } catch (error) {
+        if (ScoreIndicatorRegistry.get(tweetId) !== indicator) return;
+        console.error(`Error processing tweet ${tweetId}:`, error);
+        const description = 'Error during processing: ' + error.message;
+        indicator.update({ status: TweetRatingStatus.ERROR, score: 5, description, questions: [] });
+        if (tweetCache.get(tweetId)?.streaming) tweetCache.delete(tweetId);
+    }
+    if (success) tweetProcessingState.resetRetries(tweetId);
+    else tweetProcessingState.clear(tweetId);
+    if (getTweetID(tweetArticle) !== tweetId) return;
+    filterSingleTweet(tweetArticle, capturedTweet);
+    if (!success && ScoreIndicatorRegistry.get(tweetId) === indicator && tweetProcessingState.shouldRetry(tweetId)) {
+        setTimeout(() => {
+            if (ScoreIndicatorRegistry.get(tweetId) === indicator && !isFinalTweetStatus(indicator.status)) {
+                scheduleTweetProcessing(tweetArticle);
+            }
+        }, PROCESSING_DELAY_MS * 2);
     }
 }
 const pendingThreadTweets = new Map();
@@ -5322,8 +4970,7 @@ async function scheduleTweetProcessing(tweetArticle, rateAnyway = false) {
         console.log(`Tweet ${tweetId} has an active streaming request, skipping processing`);
         return;
     }
-    const handles = getUserHandles(tweetArticle);
-    const authorHandle = handles.length > 0 ? handles[0] : '';
+    const authorHandle = getAuthorHandle(tweetArticle);
     if ((authorHandle && adAuthorCache.has(authorHandle)) || isAd(tweetArticle)) {
         if (authorHandle && !adAuthorCache.has(authorHandle)) adAuthorCache.add(authorHandle);
         ScoreIndicatorRegistry.get(tweetId, tweetArticle)?.update({
@@ -5337,9 +4984,8 @@ async function scheduleTweetProcessing(tweetArticle, rateAnyway = false) {
         return;
     }
     const existingInstance = ScoreIndicatorRegistry.get(tweetId);
-    existingInstance?.ensureIndicatorAttached();
     if (existingInstance && !rateAnyway) {
-        if (isValidFinalState(existingInstance.status) || (isValidInterimState(existingInstance.status) && tweetProcessingState.isScheduled(tweetId))) {
+        if (isFinalTweetStatus(existingInstance.status) || (isActiveTweetStatus(existingInstance.status) && tweetProcessingState.isScheduled(tweetId))) {
             filterSingleTweet(tweetArticle);
             return;
         }
@@ -5361,13 +5007,7 @@ async function scheduleTweetProcessing(tweetArticle, rateAnyway = false) {
         handleThreads();
         return;
     }
-    if (!rateAnyway && tweetCache.has(tweetId)) {
-        const cachedEntry = tweetCache.get(tweetId);
-        const isIncompleteStreaming = cachedEntry.streaming === true && cachedEntry.score === null;
-        if (!isIncompleteStreaming && applyTweetCachedRating(tweetArticle)) {
-            return;
-        }
-    }
+    if (!rateAnyway && applyTweetCachedRating(tweetArticle, tweetId)) return;
     if (tweetProcessingState.isScheduled(tweetId)) {
         const instance = ScoreIndicatorRegistry.get(tweetId);
         if (instance) {
@@ -5394,13 +5034,11 @@ async function scheduleTweetProcessing(tweetArticle, rateAnyway = false) {
     } else {
         console.error(`Failed to get/create indicator instance for tweet ${tweetId} during scheduling.`);
     }
-    if (!tweetProcessingState.isScheduled(tweetId)) {
-        tweetProcessingState.markScheduled(tweetId);
-    }
+    tweetProcessingState.markScheduled(tweetId);
     setTimeout(() => {
+        if (ScoreIndicatorRegistry.get(tweetId) !== indicatorInstance) return;
         try {
             if (!appSettings.getBoolean('enableAutoRating') && !rateAnyway) {
-                const indicatorInstance = ScoreIndicatorRegistry.get(tweetId, tweetArticle);
                 if (indicatorInstance) {
                     indicatorInstance.update({
                         status: TweetRatingStatus.MANUAL,
@@ -5448,97 +5086,54 @@ function saveThreadRelationships() {
     }
 }
 loadThreadRelationships();
-async function buildReplyChain(tweetId, maxDepth = Infinity) {
-    if (!tweetId || maxDepth <= 0) return [];
-    const chain = [];
-    const visited = new Set();
-    let currentId = tweetId;
-    let depth = 0;
-    while (currentId && depth < maxDepth) {
-        if (visited.has(currentId)) {
-            console.warn(`[buildReplyChain] Detected reply chain cycle at ${currentId}`);
-            break;
-        }
-        visited.add(currentId);
-        const replyInfo = getStoredReplyInfo(currentId);
-        if (!replyInfo?.replyTo || visited.has(replyInfo.replyTo)) break;
-        chain.push({
-            fromId: currentId,
-            toId: replyInfo.replyTo,
-            from: replyInfo.from,
-            to: replyInfo.to
-        });
-        currentId = replyInfo.replyTo;
-        depth++;
-    }
-    return chain;
-}
-function getStoredReplyInfo(tweetId) {
-    if (!tweetId) return null;
+function getStoredReplyInfo(tweetId, cached = tweetCache.getTweetData(tweetId)) {
     const relationship = threadRelationships[tweetId];
-    const cachedEntry = tweetCache.get(tweetId);
-    const threadContext = cachedEntry?.threadContext;
-    if (relationship) {
-        const replyTo = relationship.replyTo || threadContext?.replyToId || null;
-        return {
-            ...relationship,
-            replyTo,
-            from: relationship.from || cachedEntry?.authorHandle || '',
-            to: relationship.to || threadContext?.replyTo || null,
-            isRoot: replyTo ? false : (relationship.isRoot === true || threadContext?.isRoot === true)
-        };
-    }
-    if (threadContext?.replyToId) {
-        return {
-            replyTo: threadContext.replyToId,
-            from: cachedEntry?.authorHandle || '',
-            to: threadContext.replyTo || null,
-            isRoot: false,
-            timestamp: cachedEntry?.timestamp || 0
-        };
-    }
-    if (threadContext?.isRoot) {
-        return {
-            replyTo: null,
-            from: cachedEntry?.authorHandle || '',
-            to: null,
-            isRoot: true,
-            timestamp: cachedEntry?.timestamp || 0
-        };
-    }
-    return null;
+    const context = cached?.threadContext;
+    if (!relationship && !context) return null;
+    const replyTo = relationship?.replyTo || context?.replyToId || null;
+    return {
+        replyTo,
+        to: relationship?.to || context?.replyTo || '',
+        isRoot: !replyTo && (relationship?.isRoot || context?.isRoot)
+    };
 }
 /** Returns a defined rating context; serialize only at the API boundary. */
-async function getFullContext(tweetArticle, tweetId, apiKey, saveCacheImmediately = true) {
+async function getFullContext(tweetArticle, tweetId, apiKey) {
     if (getFullContextPromises.has(tweetId)) return getFullContextPromises.get(tweetId);
     const promise = (async () => {
         const tweet = parseTweet(tweetArticle);
-        const replyInfo = getStoredReplyInfo(tweetId);
-        tweet.replyTo = replyInfo?.replyTo ? { id: replyInfo.replyTo, handle: replyInfo.to || '' } : null;
+        if (tweet.id !== tweetId) throw new Error('Timeline article changed during processing');
         const ancestors = [];
-        const chain = await buildReplyChain(tweetId);
-        for (const link of chain.reverse()) {
-            const cached = tweetCache.get(link.toId);
-            const article = Array.from(document.querySelectorAll(TWEET_ARTICLE_SELECTOR))
-                .find(element => getTweetID(element) === link.toId);
-            const parent = article ? parseTweet(article) : cached?.tweet || cached?.fullContext?.tweet;
-            ancestors.push(parent || {
-                id: link.toId,
-                author: { handle: link.to || '', name: '' },
-                text: cached?.individualTweetText || '',
-                createdAt: null,
-                url: null,
-                media: (cached?.individualMediaUrls || []).map(url => ({ type: 'image', url, alt: '' })),
-                linkPreviews: [],
-                engagement: {},
-                quotedTweet: null,
-                replyTo: null,
-                unavailable: !cached?.individualTweetText
-            });
-            const parentReply = getStoredReplyInfo(link.toId);
-            ancestors[ancestors.length - 1].replyTo = parentReply?.replyTo
-                ? { id: parentReply.replyTo, handle: parentReply.to || '' } : null;
+        const visited = new Set([tweetId]);
+        let child = tweet;
+        let reply = getStoredReplyInfo(tweetId);
+        // Index the visible articles once, and only for actual replies.
+        const articles = new Map();
+        if (reply?.replyTo) {
+            for (const article of document.querySelectorAll(TWEET_ARTICLE_SELECTOR)) {
+                const id = getTweetID(article);
+                if (!articles.has(id)) articles.set(id, article);
+            }
         }
+        while (reply?.replyTo && !visited.has(reply.replyTo)) {
+            const id = reply.replyTo;
+            visited.add(id);
+            child.replyTo = { id, handle: reply.to };
+            const cached = tweetCache.getTweetData(id);
+            const article = articles.get(id);
+            child = article ? parseTweet(article) : cached?.tweet || {
+                id, author: { handle: reply.to, name: '' },
+                text: cached?.individualTweetText || '',
+                createdAt: null, url: null,
+                media: (cached?.individualMediaUrls || []).map(url => ({ type: 'image', url, alt: '' })),
+                linkPreviews: [], engagement: {}, quotedTweet: null,
+                unavailable: !cached?.individualTweetText
+            };
+            ancestors.push(child);
+            reply = getStoredReplyInfo(id, cached);
+        }
+        child.replyTo = null;
+        ancestors.reverse();
         const context = { tweet, ancestors };
         if (appSettings.getBoolean('enableImageDescriptions')) {
             for (const item of [...ancestors, tweet].flatMap(item => [item, item.quotedTweet]).filter(Boolean)) {
@@ -5549,7 +5144,7 @@ async function getFullContext(tweetArticle, tweetId, apiKey, saveCacheImmediatel
                 }
             }
         }
-        tweetCache.set(tweetId, { tweet, fullContext: context }, saveCacheImmediately);
+        cacheTweetContent(tweet, { fullContext: context });
         return context;
     })();
     getFullContextPromises.set(tweetId, promise);
@@ -5563,35 +5158,6 @@ function applyFilteringToAll() {
     if (!observedTargetNode) return;
     const tweets = observedTargetNode.querySelectorAll(TWEET_ARTICLE_SELECTOR);
     tweets.forEach(tweet => filterSingleTweet(tweet));
-}
-function ensureAllTweetsRated() {
-    if (document.querySelector('div[aria-label="Timeline: Conversation"]') || !appSettings.getBoolean('enableAutoRating')) {
-        return;
-    }
-    if (!observedTargetNode) return;
-    const tweets = observedTargetNode.querySelectorAll(TWEET_ARTICLE_SELECTOR);
-    if (tweets.length > 0) {
-        console.log(`Checking ${tweets.length} tweets to ensure all are rated...`);
-        tweets.forEach(tweet => {
-            const tweetId = getTweetID(tweet);
-            if (!tweetId) return;
-            const indicatorInstance = ScoreIndicatorRegistry.get(tweetId);
-            const needsProcessing = !indicatorInstance ||
-                !indicatorInstance.status ||
-                indicatorInstance.status === TweetRatingStatus.ERROR ||
-                (!isValidFinalState(indicatorInstance.status) && !isValidInterimState(indicatorInstance.status)) ||
-                (tweetProcessingState.isScheduled(tweetId) && !isValidFinalState(indicatorInstance.status) && !isValidInterimState(indicatorInstance.status));
-            if (needsProcessing) {
-                if (tweetProcessingState.isScheduled(tweetId)) {
-                    console.log(`Tweet ${tweetId} marked as processed but in invalid state: ${indicatorInstance?.status}`);
-                    tweetProcessingState.clear(tweetId);
-                }
-                scheduleTweetProcessing(tweet);
-            } else if (indicatorInstance && !isValidInterimState(indicatorInstance.status)) {
-                filterSingleTweet(tweet);
-            }
-        });
-    }
 }
 async function handleThreads() {
     const conversation = document.querySelector('div[aria-label^="Timeline: Conversation"]');
@@ -5623,7 +5189,7 @@ async function mapThreadStructure(conversation, pageId) {
         const parentId = previous?.id || stored?.replyTo ||
             (index > pageIndex && tweet.id !== pageId && !stored?.isRoot ? pageId : null);
         const parentHandle = previous?.author.handle || tweets.get(parentId)?.author.handle ||
-            tweetCache.get(parentId)?.authorHandle || stored?.to || '';
+            (parentId && tweetCache.getTweetData(parentId)?.authorHandle) || stored?.to || '';
         // Keep known ancestry for the page tweet when its ancestors have scrolled out of view.
         const replyToId = parentId === tweet.id ? null : parentId || null;
         tweet.replyTo = replyToId ? { id: replyToId, handle: parentHandle } : null;
@@ -5631,9 +5197,7 @@ async function mapThreadStructure(conversation, pageId) {
             replyTo: replyToId, from: tweet.author.handle, to: parentHandle || null,
             isRoot: !replyToId, timestamp
         };
-        tweetCache.set(tweet.id, {
-            tweet, authorHandle: tweet.author.handle, individualTweetText: tweet.text,
-            individualMediaUrls: collectRatingImageUrls([], { tweet, ancestors: [] }),
+        cacheTweetContent(tweet, {
             threadContext: { replyTo: parentHandle || null, replyToId, isRoot: !replyToId }
         });
         tweets.set(tweet.id, tweet);
@@ -5753,14 +5317,16 @@ function createSseEventParser(onData) {
     };
     return {
         push(chunk) {
-            lineBuffer += String(chunk || "");
-            let newlineIndex = lineBuffer.indexOf("\n");
-            while (newlineIndex !== -1) {
-                const line = lineBuffer.slice(0, newlineIndex);
-                lineBuffer = lineBuffer.slice(newlineIndex + 1);
+            const text = String(chunk || "");
+            let start = 0;
+            let end;
+            while ((end = text.indexOf("\n", start)) !== -1) {
+                const line = lineBuffer + text.slice(start, end);
+                lineBuffer = "";
+                start = end + 1;
                 if (processLine(line)) return true;
-                newlineIndex = lineBuffer.indexOf("\n");
             }
+            lineBuffer += text.slice(start);
             return false;
         },
         flush() {
@@ -5790,7 +5356,6 @@ function getCompletionStreaming(request, apiKey, onChunk, onComplete, onError, t
         ...request,
         stream: true
     };
-    let fullResponse = "";
     let content = "";
     let reasoning = "";
     let responseObj = null;
@@ -5798,7 +5363,6 @@ function getCompletionStreaming(request, apiKey, onChunk, onComplete, onError, t
     let streamTimeout = null;
     let usingReadableStream = false;
     let fallbackResponseSnapshot = "";
-    console.log(streamingRequest);
     const removeActiveRequest = () => {
         if (tweetId && window.activeStreamingRequests) {
             delete window.activeStreamingRequests[tweetId];
@@ -5813,7 +5377,6 @@ function getCompletionStreaming(request, apiKey, onChunk, onComplete, onError, t
             onComplete({
                 content: content,
                 reasoning: reasoning,
-                fullResponse: fullResponse,
                 data: responseObj,
                 ...extra
             });
@@ -5872,7 +5435,6 @@ function getCompletionStreaming(request, apiKey, onChunk, onComplete, onError, t
     const sseParser = createSseEventParser(handleSseData);
     const ingestTransportText = (chunk) => {
         if (!chunk || streamComplete) return false;
-        fullResponse += chunk;
         resetStreamTimeout();
         return sseParser.push(chunk);
     };
@@ -5898,8 +5460,6 @@ function getCompletionStreaming(request, apiKey, onChunk, onComplete, onError, t
         let newText = responseText;
         if (responseText.startsWith(fallbackResponseSnapshot)) {
             newText = responseText.slice(fallbackResponseSnapshot.length);
-        } else if (responseText.startsWith(fullResponse)) {
-            newText = responseText.slice(fullResponse.length);
         }
         fallbackResponseSnapshot = responseText;
         return ingestTransportText(newText);
@@ -6033,12 +5593,7 @@ function getCompletionStreaming(request, apiKey, onChunk, onComplete, onError, t
                 console.error("Error aborting request:", e);
             }
             removeActiveRequest();
-            if (tweetId && tweetCache.has(tweetId)) {
-                const entry = tweetCache.get(tweetId);
-                if (entry.streaming && (entry.score === undefined || entry.score === null)) {
-                    tweetCache.delete(tweetId);
-                }
-            }
+            if (tweetId && tweetCache.get(tweetId)?.streaming) tweetCache.delete(tweetId);
         }
     };
     if (tweetId && window.activeStreamingRequests) {
@@ -6081,9 +5636,8 @@ function fetchAvailableModels() {
                         model.slug = model.canonical_slug || model.id;
                     });
                     filteredModels.sort((a, b) => (Number(b.created) || 0) - (Number(a.created) || 0));
-                    availableModels = filteredModels || [];
+                    availableModels = filteredModels;
                     rememberSelectedModelImageSupport();
-                    listedModels = [...availableModels];
                     refreshModelsUI();
                     showStatus('Models updated!');
                 }
@@ -6526,11 +6080,10 @@ ${currentInstructions}`}]
         try {
             let result;
             if (useStreaming) {
-                result = await rateTweetStreaming(requestBody, apiKey, tweetId, tweetArticle, saveCacheImmediately);
+                result = await rateTweetStreaming(requestBody, apiKey, tweetId, indicatorInstance);
             } else {
-                result = await rateTweet(requestBody, apiKey, tweetId, saveCacheImmediately);
+                result = await rateTweet(requestBody, apiKey);
             }
-            cleanupRequest();
             if (!result.error && result.content) {
                 indicatorInstance.updateInitialReviewAndBuildHistory({
                     fullContext: tweetContext,
@@ -6568,19 +6121,10 @@ ${currentInstructions}`}]
                     qaConversationHistory: finalQaHistory
                 };
             }
-            if (attempt < maxRetries && (result.error || !result.content)) {
-                const backoffDelay = Math.pow(attempt, 2) * 1000;
-                await new Promise(resolve => setTimeout(resolve, backoffDelay));
-            } else if (result.error || !result.content) {
-                throw new Error(result.content || "Failed to get valid rating content after multiple attempts");
-            }
+            throw new Error(result.content || "Failed to get valid rating content after multiple attempts");
         } catch (error) {
-            cleanupRequest();
             console.error(`API error during attempt ${attempt}:`, error);
-            if (attempt < maxRetries) {
-                const backoffDelay = Math.pow(attempt, 2) * 1000;
-                await new Promise(resolve => setTimeout(resolve, backoffDelay));
-            } else {
+            if (attempt === maxRetries) {
                 const errorContent = `Failed to get valid rating after multiple attempts: ${error.message}`;
                 indicatorInstance.updateInitialReviewAndBuildHistory({
                     fullContext: tweetContext,
@@ -6619,34 +6163,11 @@ ${currentInstructions}`}]
                     qaConversationHistory: indicatorInstance.qaConversationHistory
                 };
             }
+        } finally {
+            cleanupRequest();
         }
+        await new Promise(resolve => setTimeout(resolve, attempt ** 2 * 1000));
     }
-    cleanupRequest();
-    const fallbackError = "Unexpected failure in rating process.";
-    indicatorInstance.updateInitialReviewAndBuildHistory({
-        fullContext: tweetContext,
-        mediaUrls: mediaUrls,
-        apiResponseContent: JSON.stringify({
-            Response: fallbackError,
-            Score: 5,
-            Question1: 'N/A',
-            Question2: 'N/A',
-            Question3: 'N/A'
-        }),
-        reviewSystemPrompt: REVIEW_SYSTEM_PROMPT,
-        followUpSystemPrompt: FOLLOW_UP_SYSTEM_PROMPT,
-        userInstructions: currentInstructions
-    });
-    return {
-        score: 5,
-        content: fallbackError,
-        reasoning: "",
-        questions: [],
-        lastAnswer: "",
-        error: true,
-        data: null,
-        qaConversationHistory: indicatorInstance.qaConversationHistory
-    };
 }
 /**
  * Performs a non-streaming tweet rating request
@@ -6655,8 +6176,7 @@ ${currentInstructions}`}]
  * @param {string} apiKey - API key for authentication
  * @returns {Promise<{content: string, reasoning: string, error: boolean, data: any}>} The rating result
  */
-async function rateTweet(request, apiKey, tweetId, saveCacheImmediately = true) {
-    const existingScore = tweetCache.get(tweetId)?.score;
+async function rateTweet(request, apiKey) {
     const result = await getCompletion(request, apiKey);
     if (!result.error && result.data?.choices?.[0]?.message) {
         const content = result.data.choices[0].message.content || "";
@@ -6670,13 +6190,6 @@ async function rateTweet(request, apiKey, tweetId, saveCacheImmediately = true) 
                 data: result.data
             };
         }
-        const score = existingScore ?? parsedResponse.score;
-        tweetCache.set(tweetId, {
-            score: score,
-            description: content,
-            streaming: false,
-            metadata: extractCompletionMetadata(result.data)
-        }, saveCacheImmediately);
         return {
             content,
             reasoning,
@@ -6697,132 +6210,33 @@ async function rateTweet(request, apiKey, tweetId, saveCacheImmediately = true) 
  * @param {Object} request - The formatted request body
  * @param {string} apiKey - API key for authentication
  * @param {string} tweetId - The tweet ID
- * @param {Element} tweetArticle - Optional: The tweet article DOM element (for streaming updates)
- * @returns {Promise<{content: string, reasoning: string, error: boolean, data: any}>} The rating result including final content and reasoning
+ * @param {ScoreIndicator} indicatorInstance - Receives interim streaming updates.
  */
-async function rateTweetStreaming(request, apiKey, tweetId, tweetArticle, saveCacheImmediately = true) {
-    if (window.activeStreamingRequests && window.activeStreamingRequests[tweetId]) {
-        console.log(`Aborting existing streaming request for tweet ${tweetId}`);
-        window.activeStreamingRequests[tweetId].abort();
-        delete window.activeStreamingRequests[tweetId];
-    }
-    const existingCache = tweetCache.get(tweetId);
-    if (!existingCache || existingCache.score === undefined || existingCache.score === null) {
-        tweetCache.set(tweetId, {
-            streaming: true,
-            timestamp: Date.now(),
-            description: "",
-            reasoning: "",
-            questions: [],
-            lastAnswer: "",
-            score: null
-        }, saveCacheImmediately);
-    }
+function rateTweetStreaming(request, apiKey, tweetId, indicatorInstance) {
     return new Promise((resolve, reject) => {
-        const indicatorInstance = ScoreIndicatorRegistry.get(tweetId, tweetArticle);
-        if (!indicatorInstance) {
-             console.error(`[API Stream] Could not get/create ScoreIndicator for ${tweetId}. Aborting stream setup.`);
-             if (tweetCache.has(tweetId)) {
-                 tweetCache.set(tweetId, { streaming: false, error: "Indicator initialization failed" });
-             }
-             return reject(new Error(`ScoreIndicator instance could not be initialized for tweet ${tweetId}`));
-        }
-        let aggregatedContent = existingCache?.description || "";
-        let aggregatedReasoning = existingCache?.reasoning || "";
-        let finalData = null;
-        let score = existingCache?.score || null;
+        let score = null;
         getCompletionStreaming(
             request,
             apiKey,
-            (chunkData) => {
-                aggregatedContent = chunkData.content || aggregatedContent;
-                aggregatedReasoning = chunkData.reasoning || aggregatedReasoning;
-                const streamedScore = extractTweetFilterScore(aggregatedContent);
-                if (streamedScore !== null) {
-                    score = streamedScore;
-                }
-                 indicatorInstance.update({
-                    status: TweetRatingStatus.STREAMING,
-                    score: score,
-                    description: aggregatedContent || "Rating in progress...",
-                    reasoning: aggregatedReasoning,
-                    questions: [],
-                    lastAnswer: ""
+            ({ content, reasoning }) => {
+                score = extractTweetFilterScore(content) ?? score;
+                indicatorInstance.update({
+                    status: TweetRatingStatus.STREAMING, score,
+                    description: content || "Rating in progress...", reasoning, questions: []
                 });
                 if (tweetCache.has(tweetId)) {
-                    tweetCache.set(tweetId, { description: aggregatedContent, reasoning: aggregatedReasoning, score, streaming: true });
+                    tweetCache.set(tweetId, { description: content, reasoning, score, streaming: true });
                 }
             },
-            (finalResult) => {
-                console.log(finalResult);
-                aggregatedContent = finalResult.content || aggregatedContent;
-                aggregatedReasoning = finalResult.reasoning || aggregatedReasoning;
-                finalData = finalResult.data;
-                const completionMetadata = extractCompletionMetadata(finalData);
-                const finalParsedResponse = parseTweetFilterResponse(aggregatedContent);
-                if (finalParsedResponse.score !== null) {
-                    score = finalParsedResponse.score;
+            ({ content, reasoning, data }) => {
+                if (!isCompleteTweetAnalysisResponse(parseTweetFilterResponse(content))) {
+                    reject(new Error('The model returned an invalid tweet-analysis JSON response.'));
+                    return;
                 }
-                let finalStatus = TweetRatingStatus.RATED;
-                if (!isCompleteTweetAnalysisResponse(finalParsedResponse)) {
-                    console.warn(`[API Stream] Invalid JSON response for tweet ${tweetId}. Content: ${aggregatedContent.substring(0, 100)}...`);
-                    finalStatus = TweetRatingStatus.ERROR;
-                    score = 5;
-                    aggregatedContent = JSON.stringify({
-                        Response: `${finalParsedResponse.response || aggregatedContent}\n\nThe model returned an invalid tweet-analysis JSON response.`,
-                        Score: score,
-                        Question1: finalParsedResponse.questions[0] || 'N/A',
-                        Question2: finalParsedResponse.questions[1] || 'N/A',
-                        Question3: finalParsedResponse.questions[2] || 'N/A'
-                    });
-                }
-                const finalCacheData = {
-                    score: score,
-                    description: aggregatedContent,
-                    reasoning: aggregatedReasoning,
-                    streaming: false,
-                    timestamp: Date.now(),
-                    error: finalStatus === TweetRatingStatus.ERROR ? "Invalid tweet-analysis JSON response" : undefined,
-                    metadata: completionMetadata
-                };
-                tweetCache.set(tweetId, finalCacheData, saveCacheImmediately);
-                indicatorInstance.update({
-                    status: finalStatus,
-                    score: score,
-                    description: aggregatedContent,
-                    reasoning: aggregatedReasoning,
-                    questions: extractFollowUpQuestions(aggregatedContent),
-                    lastAnswer: "",
-                    metadata: completionMetadata
-                });
-                if (tweetArticle) {
-                    filterSingleTweet(tweetArticle, saveCacheImmediately);
-                }
-                resolve({
-                    score: score,
-                    content: aggregatedContent,
-                    reasoning: aggregatedReasoning,
-                    error: finalStatus === TweetRatingStatus.ERROR,
-                    cached: false,
-                    data: finalData,
-                    metadata: completionMetadata
-                });
+                // The caller saves the final score and conversation together.
+                resolve({ content, reasoning, data, metadata: extractCompletionMetadata(data) });
             },
-            (errorData) => {
-                 console.error(`[API Stream Error] Tweet ${tweetId}: ${errorData.message}`);
-                indicatorInstance.update({
-                    status: TweetRatingStatus.ERROR,
-                    score: 5,
-                    description: `Stream Error: ${errorData.message}`,
-                    reasoning: '',
-                    questions: [],
-                    lastAnswer: ''
-                });
-                if (tweetCache.has(tweetId)) {
-                     tweetCache.set(tweetId, { streaming: false, error: errorData.message, score: 5, description: `Stream Error: ${errorData.message}` });
-                }
-                reject(new Error(errorData.message));
-            },
+            error => reject(new Error(error.message)),
             30000,
             tweetId
         );
@@ -6838,7 +6252,7 @@ async function rateTweetStreaming(request, apiKey, tweetId, tweetArticle, saveCa
  * @returns {Promise<{systemMessage: object, tweetContextContent: object[]}>} The system prompt and tweet context content.
  */
 async function buildUnratedTweetConversationHistory(tweetId, apiKey, tweetArticle) {
-    const cachedEntry = tweetCache.get(tweetId);
+    const cachedEntry = tweetArticle ? null : tweetCache.get(tweetId);
     const fullContext = tweetArticle ? await getFullContext(tweetArticle, tweetId, apiKey)
         : cachedEntry?.fullContext?.tweet ? cachedEntry.fullContext
         : cachedEntry?.tweet ? { tweet: cachedEntry.tweet, ancestors: [] } : null;
@@ -6909,7 +6323,6 @@ function mergeConsecutiveUserMessages(messages) {
  */
 async function answerFollowUpQuestion(tweetId, qaHistoryForApiCall, apiKey, tweetArticle, indicatorInstance) {
     const questionTextForLogging = qaHistoryForApiCall.find(m => m.role === 'user' && m === qaHistoryForApiCall[qaHistoryForApiCall.length - 1])?.content.find(c => c.type === 'text')?.text || "User's question";
-    console.log(`[FollowUp] Answering question for ${tweetId}: "${questionTextForLogging}" using full history.`);
     const useStreaming = browserGet('enableStreaming', false);
     if (!qaHistoryForApiCall.some(message => message.role === 'system')) {
         try {
@@ -6960,7 +6373,6 @@ async function answerFollowUpQuestion(tweetId, qaHistoryForApiCall, apiKey, twee
     if(browserGet('enableWebSearch',false)){
         request.tools = [{type: "openrouter:web_search"}];
     }
-    console.log(`followup request: ${JSON.stringify(request)}`);
     if (selectedModel.includes('gemini')) {
         request.config = { safetySettings: safetySettings };
     }
@@ -6968,102 +6380,45 @@ async function answerFollowUpQuestion(tweetId, qaHistoryForApiCall, apiKey, twee
         request.provider = { sort: providerSort, allow_fallbacks: true };
     }
     try {
-        try {
-            let finalAnswerContent = "*Processing...*";
-            let finalQaHistory = [...qaHistoryForApiCall];
-            if (useStreaming) {
-                await new Promise((resolve, reject) => {
-                    let aggregatedContent = "";
-                    let aggregatedReasoning = "";
-                    getCompletionStreaming(
-                        request, apiKey,
-                        (chunkData) => {
-                            aggregatedContent = chunkData.content || aggregatedContent;
-                            aggregatedReasoning = chunkData.reasoning || aggregatedReasoning;
-                            indicatorInstance.renderStreamingAnswer(aggregatedContent, aggregatedReasoning);
-                        },
-                        (result) => {
-                            finalAnswerContent = result.content || aggregatedContent;
-                            const finalReasoning = result.reasoning || aggregatedReasoning;
-                            const parsedAnswer = parseTweetFilterResponse(finalAnswerContent);
-                            if (!isCompleteConversationResponse(parsedAnswer)) {
-                                reject(new Error('The model returned an invalid conversation JSON response.'));
-                                return;
-                            }
-                            const assistantMessage = { role: "assistant", content: [{ type: "text", text: finalAnswerContent }] };
-                            finalQaHistory.push(assistantMessage);
-                            if (indicatorInstance.conversationHistory.length > 0) {
-                                const lastTurn = indicatorInstance.conversationHistory[indicatorInstance.conversationHistory.length - 1];
-                                if (lastTurn.answer === 'pending') {
-                                    lastTurn.reasoning = finalReasoning;
-                                }
-                            }
-                            indicatorInstance.updateAfterFollowUp({
-                                assistantResponseContent: finalAnswerContent,
-                                updatedQaHistory: finalQaHistory
-                            });
-                            const currentCache = tweetCache.get(tweetId) || {};
-                            currentCache.qaConversationHistory = finalQaHistory;
-                            currentCache.lastAnswer = parsedAnswer.response || finalAnswerContent;
-                            currentCache.questions = parsedAnswer.questions;
-                            currentCache.timestamp = Date.now();
-                            tweetCache.set(tweetId, currentCache);
-                            resolve();
-                        },
-                        (error) => {
-                            console.error("[FollowUp Stream Error]", error);
-                            const errorMessage = `Error generating answer: ${error.message}`;
-                            indicatorInstance.updateConversationHistoryEntry(questionTextForLogging, errorMessage);
-                            indicatorInstance.setFollowUpQuestions(tweetCache.get(tweetId)?.questions || []);
-                            indicatorInstance.refreshTooltipUI();
-                            const currentCache = tweetCache.get(tweetId) || {};
-                            currentCache.lastAnswer = errorMessage;
-                            currentCache.timestamp = Date.now();
-                            tweetCache.set(tweetId, currentCache);
-                            reject(new Error(error.message));
-                        },
-                        60000,
-                        `followup-${tweetId}`
-                    );
-                });
-            } else {
-                const result = await getCompletion(request, apiKey, 60000);
-                if (result.error || !result.data?.choices?.[0]?.message?.content) {
-                    throw new Error(result.message || "Failed to get follow-up answer.");
-                }
-                finalAnswerContent = result.data.choices[0].message.content;
-                const parsedAnswer = parseTweetFilterResponse(finalAnswerContent);
-                if (!isCompleteConversationResponse(parsedAnswer)) {
-                    throw new Error('The model returned an invalid conversation JSON response.');
-                }
-                const assistantMessage = { role: "assistant", content: [{ type: "text", text: finalAnswerContent }] };
-                finalQaHistory.push(assistantMessage);
-                indicatorInstance.updateAfterFollowUp({
-                    assistantResponseContent: finalAnswerContent,
-                    updatedQaHistory: finalQaHistory
-                });
-                const currentCache = tweetCache.get(tweetId) || {};
-                currentCache.qaConversationHistory = finalQaHistory;
-                currentCache.lastAnswer = parsedAnswer.response || finalAnswerContent;
-                currentCache.questions = parsedAnswer.questions;
-                currentCache.timestamp = Date.now();
-                tweetCache.set(tweetId, currentCache);
-            }
-        } catch (error) {
-            console.error(`[FollowUp] Error answering question for ${tweetId}:`, error);
-            const errorMessage = `Error answering question: ${error.message}`;
-            indicatorInstance.updateConversationHistoryEntry(questionTextForLogging, errorMessage);
-            indicatorInstance.setFollowUpQuestions(tweetCache.get(tweetId)?.questions || []);
-            indicatorInstance.refreshTooltipUI();
-            const currentCache = tweetCache.get(tweetId) || {};
-            currentCache.lastAnswer = errorMessage;
-            currentCache.timestamp = Date.now();
-            tweetCache.set(tweetId, currentCache);
+        let answer;
+        if (useStreaming) {
+            answer = await new Promise((resolve, reject) => {
+                getCompletionStreaming(
+                    request, apiKey,
+                    ({ content, reasoning }) => indicatorInstance.renderStreamingAnswer(content, reasoning),
+                    resolve, error => reject(new Error(error.message)), 60000, `followup-${tweetId}`
+                );
+            });
+        } else {
+            const result = await getCompletion(request, apiKey, 60000);
+            answer = result.data?.choices?.[0]?.message;
+            if (result.error || !answer?.content) throw new Error(result.message || "Failed to get follow-up answer.");
         }
+        const parsed = parseTweetFilterResponse(answer.content);
+        if (!isCompleteConversationResponse(parsed)) {
+            throw new Error('The model returned an invalid conversation JSON response.');
+        }
+        const lastTurn = indicatorInstance.conversationHistory.at(-1);
+        if (lastTurn?.answer === 'pending') lastTurn.reasoning = answer.reasoning || '';
+        const history = [...qaHistoryForApiCall, {
+            role: 'assistant', content: [{ type: 'text', text: answer.content }]
+        }];
+        indicatorInstance.updateAfterFollowUp({
+            assistantResponseContent: answer.content, updatedQaHistory: history
+        });
+        tweetCache.set(tweetId, {
+            qaConversationHistory: history,
+            lastAnswer: parsed.response || answer.content,
+            questions: parsed.questions
+        });
+    } catch (error) {
+        console.error(`[FollowUp] Error answering question for ${tweetId}:`, error);
+        const message = `Error answering question: ${error.message}`;
+        indicatorInstance.updateConversationHistoryEntry(questionTextForLogging, message);
+        indicatorInstance.setFollowUpQuestions(tweetCache.get(tweetId)?.questions || []);
+        tweetCache.set(tweetId, { lastAnswer: message });
     } finally {
-        if (indicatorInstance && typeof indicatorInstance.finalizeFollowUpInteraction === 'function') {
-            indicatorInstance.finalizeFollowUpInteraction();
-        }
+        indicatorInstance.finalizeFollowUpInteraction();
     }
 }
     // ----- twitter-desloppifier.js -----
@@ -7071,9 +6426,7 @@ const VERSION = '3.0.0';
 (function () {
     'use strict';
     console.log(`X/Twitter Tweet De-Sloppification Activated (v${VERSION} - Enhanced)`);
-    let menuhtml = GM_getResourceText("MENU_HTML");
-    browserSet('menuHTML', menuhtml);
-    let firstRun = browserGet('firstRun', true);
+    const firstRun = browserGet('firstRun', true);
     /**
      * Initializes the observer on the main content area, adds the UI elements,
      * starts processing visible tweets, and sets up periodic checks.
@@ -7093,7 +6446,6 @@ const VERSION = '3.0.0';
                 alert("No API Key found. Please enter your API Key in Settings > General.")
             }
             if (apiKey) {
-                browserSet('openrouter-api-key', apiKey);
                 showStatus(`Loaded ${tweetCache.size} cached ratings. Starting to rate visible tweets...`);
                 fetchAvailableModels();
             }
@@ -7116,7 +6468,7 @@ const VERSION = '3.0.0';
                 console.log("X/Twitter Tweet De-Sloppification Deactivated.");
             });
         } else {
-            setTimeout(initializeObserver, 1);
+            setTimeout(initializeObserver, 100);
         }
     }
     initializeObserver();

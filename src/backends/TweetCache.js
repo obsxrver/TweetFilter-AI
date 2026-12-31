@@ -10,37 +10,57 @@ function normalizeScore(score) {
     return Number.isFinite(value) ? Math.max(0, Math.min(10, value)) : null;
 }
 
-function normalizeTweetCacheEntry(entry = {}) {
-    const result = {};
-    for (const key of ['description', 'reasoning', 'lastAnswer',
-        'authorHandle', 'individualTweetText']) {
-        result[key] = typeof entry[key] === 'string' ? entry[key] : '';
+function copyCacheValue(value) {
+    return JSON.parse(JSON.stringify(value));
+}
+
+// Only inspect fields supplied by the caller. Streaming text patches can share
+// the existing context and conversation, which never escape without a copy.
+function normalizeTweetCacheEntry(entry, previous = {}) {
+    const result = { ...previous, timestamp: Number.isFinite(entry.timestamp) ? entry.timestamp : Date.now() };
+    for (const key of ['description', 'reasoning', 'lastAnswer', 'authorHandle', 'individualTweetText', 'status', 'error']) {
+        if (!(key in entry)) continue;
+        const text = typeof entry[key] === 'string' ? entry[key] : '';
+        if (key === 'individualTweetText' && previous[key]?.length > text.length) continue;
+        if (text) result[key] = text;
+        else delete result[key];
     }
     for (const key of ['questions', 'mediaUrls', 'individualMediaUrls']) {
-        result[key] = Array.isArray(entry[key]) ? entry[key].filter(value => typeof value === 'string') : [];
+        if (!(key in entry)) continue;
+        const list = Array.isArray(entry[key]) ? entry[key].filter(value => typeof value === 'string') : [];
+        if (key === 'individualMediaUrls' && previous[key]?.length > list.length) continue;
+        if (list.length) result[key] = list;
+        else delete result[key];
     }
-    result.qaConversationHistory = Array.isArray(entry.qaConversationHistory)
-        ? entry.qaConversationHistory.filter(message => message && ['system', 'user', 'assistant'].includes(message.role))
-            .map(message => ({ role: message.role, content: typeof message.content === 'string'
-                ? [{ type: 'text', text: message.content }]
-                : (Array.isArray(message.content) ? message.content.filter(part => part && (
-                    (part.type === 'text' && typeof part.text === 'string') ||
-                    (part.type === 'image_url' && typeof part.image_url?.url === 'string') ||
-                    (part.type === 'file' && typeof part.file?.file_data === 'string')
-                )) : []) })) : [];
-    result.tweet = entry.tweet && typeof entry.tweet === 'object' ? entry.tweet : null;
-    result.fullContext = entry.fullContext?.tweet && Array.isArray(entry.fullContext.ancestors)
-        ? entry.fullContext : null;
-    result.score = normalizeScore(entry.score);
-    result.status = typeof entry.status === 'string' ? entry.status : null;
-    result.metadata = entry.metadata && typeof entry.metadata === 'object'
-        ? { ...EMPTY_TWEET_METADATA, ...entry.metadata } : { ...EMPTY_TWEET_METADATA };
-    result.threadContext = entry.threadContext && typeof entry.threadContext === 'object' ? entry.threadContext : null;
-    result.streaming = entry.streaming === true;
-    result.blacklisted = entry.blacklisted === true;
-    result.error = typeof entry.error === 'string' ? entry.error : null;
-    result.fromStorage = entry.fromStorage === true;
-    result.timestamp = Number.isFinite(entry.timestamp) ? entry.timestamp : Date.now();
+    if ('qaConversationHistory' in entry) {
+        const history = Array.isArray(entry.qaConversationHistory)
+            ? entry.qaConversationHistory.filter(message => ['system', 'user', 'assistant'].includes(message?.role))
+                .map(({ role, content }) => ({ role, content: typeof content === 'string'
+                    ? [{ type: 'text', text: content }]
+                    : (Array.isArray(content) ? content.filter(part => (
+                        (part?.type === 'text' && typeof part.text === 'string') ||
+                        (part?.type === 'image_url' && typeof part.image_url?.url === 'string') ||
+                        (part?.type === 'file' && typeof part.file?.file_data === 'string')
+                    )) : []) })) : [];
+        if (history.length) result.qaConversationHistory = history;
+        else delete result.qaConversationHistory;
+    }
+    for (const key of ['tweet', 'fullContext', 'threadContext']) {
+        if (!(key in entry)) continue;
+        const value = entry[key];
+        if (value && typeof value === 'object' &&
+            (key !== 'fullContext' || (value.tweet && Array.isArray(value.ancestors)))) result[key] = value;
+        else delete result[key];
+    }
+    if ('score' in entry) result.score = normalizeScore(entry.score);
+    if (entry.metadata && typeof entry.metadata === 'object') {
+        result.metadata = { ...previous.metadata, ...entry.metadata };
+    }
+    for (const key of ['streaming', 'blacklisted', 'fromStorage']) {
+        if (!(key in entry)) continue;
+        if (entry[key] === true) result[key] = true;
+        else delete result[key];
+    }
     return result;
 }
 
@@ -78,29 +98,24 @@ class TweetCache {
 
     loadFromStorage() {
         const rawIndex = browserGet(TweetCache.INDEX_KEY, '[]');
-        let ids = [];
         try {
-            const parsed = JSON.parse(rawIndex);
-            if (Array.isArray(parsed)) ids = parsed.filter(id => typeof id === 'string');
-            else this.indexDirty = true;
-        } catch (_) { this.indexDirty = true; }
-        for (const id of ids) {
-            this.persistedIds.add(id);
-            const raw = browserGet(this.entryKey(id), null);
-            try {
-                if (typeof raw === 'string' && this.restore(id, JSON.parse(raw))) {
-                    this.dirty.delete(id);
-                } else {
-                    this.persistedIds.delete(id);
-                    this.dirty.add(id);
+            const ids = JSON.parse(rawIndex);
+            if (!Array.isArray(ids)) throw new Error('Invalid index');
+            for (const id of ids) {
+                if (!this.validId(id) || this.persistedIds.has(id)) {
                     this.indexDirty = true;
+                    continue;
                 }
-            } catch (_) {
-                this.persistedIds.delete(id);
+                try {
+                    if (this.restore(id, JSON.parse(browserGet(this.entryKey(id), null)))) {
+                        this.persistedIds.add(id);
+                        continue;
+                    }
+                } catch (_) { /* Isolate damaged entries. */ }
                 this.dirty.add(id);
                 this.indexDirty = true;
             }
-        }
+        } catch (_) { this.indexDirty = true; }
         for (let bucket = 0; bucket < TweetCache.OLD_BUCKETS; bucket++) {
             const key = TweetCache.OLD_PREFIX + bucket;
             try {
@@ -112,7 +127,7 @@ class TweetCache {
                 for (const pair of data.entries) {
                     if (Array.isArray(pair) && typeof pair[0] === 'string' &&
                         this.oldBucket(pair[0]) === bucket && !this.entries.has(pair[0])) {
-                        this.restore(pair[0], pair[1]);
+                        if (this.restore(pair[0], pair[1])) this.dirty.add(pair[0]);
                     }
                 }
             } catch (_) { /* A corrupt bucket must not prevent startup. */ }
@@ -124,7 +139,7 @@ class TweetCache {
                 const legacy = JSON.parse(raw);
                 if (legacy && typeof legacy === 'object' && !Array.isArray(legacy)) {
                     for (const [id, entry] of Object.entries(legacy)) {
-                        if (!this.entries.has(id)) this.restore(id, entry);
+                        if (!this.entries.has(id) && this.restore(id, entry)) this.dirty.add(id);
                     }
                 }
             }
@@ -132,49 +147,64 @@ class TweetCache {
         this.scheduleSave();
     }
 
-    restore(id, entry) {
-        if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return false;
-        // An interrupted request cannot resume after navigation.
-        if (entry.streaming || ['pending', 'streaming', 'processing'].includes(entry.status)) return false;
-        return this.put(id, { ...entry, streaming: false, fromStorage: true });
+    validId(id) {
+        return typeof id === 'string' && id.length > 0 && id.length <= 128 && !/[\uD800-\uDFFF]/u.test(id);
     }
 
-    put(id, value) {
-        if (typeof id !== 'string' || !id || id.length > 128) return false;
-        let json;
-        try { json = JSON.stringify(normalizeTweetCacheEntry(value)); } catch (_) { return false; }
-        if (this.entries.get(id) === json) return false;
-        this.entries.set(id, json);
-        this.dirty.add(id);
+    restore(id, entry) {
+        if (!this.validId(id) || !entry || typeof entry !== 'object' || Array.isArray(entry)) return false;
+        if (entry.streaming || ['pending', 'streaming', 'processing'].includes(entry.status)) return false;
+        entry.fromStorage = true;
+        this.entries.set(id, normalizeTweetCacheEntry(entry));
         return true;
     }
 
     get(id) {
-        id = String(id);
-        const json = this.entries.get(id);
-        return json ? JSON.parse(json) : null;
+        const entry = this.entries.get(String(id));
+        if (!entry) return null;
+        const snapshot = copyCacheValue(entry);
+        return {
+            description: '', reasoning: '', lastAnswer: '', authorHandle: '', individualTweetText: '',
+            questions: [], mediaUrls: [], individualMediaUrls: [], qaConversationHistory: [],
+            tweet: null, fullContext: null, threadContext: null, score: null, status: null,
+            streaming: false, blacklisted: false, fromStorage: false, error: null,
+            ...snapshot, metadata: { ...EMPTY_TWEET_METADATA, ...snapshot.metadata }
+        };
     }
 
     set(id, rating, _saveImmediately) {
         if (!id || !rating || typeof rating !== 'object') return;
         id = String(id);
-        const previous = this.get(id) || {};
-        const next = { ...previous, ...rating,
-            metadata: { ...previous.metadata, ...rating.metadata },
-            timestamp: rating.timestamp ?? Date.now() };
-        if (previous.individualTweetText?.length > next.individualTweetText?.length) next.individualTweetText = previous.individualTweetText;
-        if (previous.individualMediaUrls?.length > next.individualMediaUrls?.length) next.individualMediaUrls = previous.individualMediaUrls;
-        if (this.put(id, next)) {
-            if ((rating.streaming === false && next.score != null) ||
-                (Array.isArray(rating.qaConversationHistory) && next.streaming !== true)) this.flush();
-            else this.scheduleSave();
-        }
+        if (!this.validId(id)) return;
+        const previous = this.entries.get(id);
+        let next;
+        try {
+            next = normalizeTweetCacheEntry(rating, previous);
+            for (const key of ['tweet', 'fullContext', 'threadContext', 'metadata', 'qaConversationHistory']) {
+                if (next[key] && next[key] !== previous?.[key]) next[key] = copyCacheValue(next[key]);
+            }
+        } catch (_) { return; }
+        this.entries.set(id, next);
+        this.dirty.add(id);
+        if ((rating.streaming === false && next.score != null) ||
+            (Array.isArray(rating.qaConversationHistory) && !next.streaming)) this.flush();
+        else this.scheduleSave();
     }
 
-    has(id) { return this.get(id) !== null; }
-    hasCompleteRating(id) { return isCompleteCachedRating(this.get(id)); }
+    // Thread traversal never needs a copy of follow-up messages or attachments.
+    getTweetData(id) {
+        const entry = this.entries.get(String(id));
+        if (!entry) return null;
+        const { authorHandle, individualTweetText, individualMediaUrls, threadContext } = entry;
+        return copyCacheValue({ authorHandle, individualTweetText, individualMediaUrls, threadContext,
+            tweet: entry.tweet || entry.fullContext?.tweet });
+    }
+
+    scoreOf(id) { return this.entries.get(String(id))?.score ?? null; }
+    has(id) { return this.entries.has(String(id)); }
+    hasCompleteRating(id) { return isCompleteCachedRating(this.entries.get(String(id))); }
     get size() { return this.entries.size; }
-    get cache() { return Object.fromEntries([...this.entries].map(([id, json]) => [id, JSON.parse(json)])); }
+    get cache() { return Object.fromEntries(Array.from(this.entries.keys(), id => [id, this.get(id)])); }
 
     remove(id) {
         if (this.entries.delete(id) || this.persistedIds.has(id)) this.dirty.add(id);
@@ -203,20 +233,22 @@ class TweetCache {
         if (this.timer !== null) clearTimeout(this.timer);
         this.timer = null;
         let failed = false;
-        for (const id of [...this.dirty]) {
-            const json = this.entries.get(id);
-            const saved = json === undefined ? browserDelete(this.entryKey(id)) : browserSet(this.entryKey(id), json);
+        for (const id of this.dirty) {
+            const entry = this.entries.get(id);
+            const key = this.entryKey(id);
+            const saved = entry ? browserSet(key, JSON.stringify(entry)) : browserDelete(key);
             if (saved === false) { failed = true; continue; }
-            if (json === undefined) this.persistedIds.delete(id);
-            else this.persistedIds.add(id);
+            if (entry && !this.persistedIds.has(id)) {
+                this.persistedIds.add(id);
+                this.indexDirty = true;
+            } else if (!entry && this.persistedIds.delete(id)) this.indexDirty = true;
             this.dirty.delete(id);
-            this.indexDirty = true;
         }
         if (this.indexDirty && browserSet(TweetCache.INDEX_KEY, JSON.stringify([...this.persistedIds])) !== false) {
             this.indexDirty = false;
         } else if (this.indexDirty) failed = true;
         if (!failed && !this.dirty.size && !this.indexDirty) {
-            for (const key of [...this.legacyKeys]) {
+            for (const key of this.legacyKeys) {
                 if (browserDelete(key) !== false) this.legacyKeys.delete(key);
             }
         }

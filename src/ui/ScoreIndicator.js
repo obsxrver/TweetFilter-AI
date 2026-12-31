@@ -17,40 +17,6 @@ class ScoreIndicator {
         this.indicatorElement = null;
         this.tooltipElement = null;
 
-        this.tooltipControls = null;
-        this.pinButton = null;
-        this.copyButton = null;
-        this.exportButton = null;
-        this.exportInstructionsElement = null;
-        this.tooltipCloseButton = null;
-        this.reasoningDropdown = null;
-        this.reasoningToggle = null;
-        this.reasoningArrow = null;
-        this.reasoningContent = null;
-        this.reasoningTextElement = null;
-        this.descriptionElement = null;
-        this.scoreTextElement = null;
-        this.followUpQuestionsTextElement = null;
-        this.scrollButton = null;
-        this.metadataElement = null;
-        this.conversationContainerElement = null;
-        this.followUpQuestionsElement = null;
-        this.customQuestionContainer = null;
-        this.customQuestionInput = null;
-        this.customQuestionButton = null;
-        this.attachImageButton = null;
-        this.refreshButton = null;
-
-        this.followUpImageContainer = null;
-        this.followUpImageInput = null;
-
-        this.metadataDropdown = null;
-        this.metadataToggle = null;
-        this.metadataArrow = null;
-        this.metadataContent = null;
-
-        this.tooltipScrollableContentElement = null;
-
         this.status = 'pending';
         this.score = null;
         this.description = '';
@@ -72,24 +38,11 @@ class ScoreIndicator {
         this.editingTurnIndex = null;
         this._lastScrollPosition = 0;
 
-        this._boundHandlers = {
-            handleAttachImageClick: null,
-            handleKeyDown: null,
-            handleFollowUpTouchStart: null,
-            handleFollowUpTouchEnd: null,
-            handleConversationReasoningToggle: null,
-            handleConversationAction: null,
-            handleQuestionPaste: null
-        };
         this._boundMethodHandlers = Object.create(null);
         this._listenerTeardowns = [];
-        this.questionTexts = new WeakMap();
-        this.filePreviews = new Map();
-        this.expandedReasoningTurns = new Set();
 
         try {
-            this._createElements(tweetArticle);
-            this._addEventListeners();
+            this._createIndicator(tweetArticle);
 
             ScoreIndicatorRegistry.add(this.tweetId, this);
         } catch (error) {
@@ -100,11 +53,7 @@ class ScoreIndicator {
         }
     }
 
-    /**
-     * Creates the indicator and tooltip DOM elements.
-     * @param {Element} initialTweetArticle - The article element to attach to initially.
-     */
-    _createElements(initialTweetArticle) {
+    _createIndicator(initialTweetArticle) {
 
         this.indicatorElement = document.createElement('button');
         this.indicatorElement.type = 'button';
@@ -112,14 +61,27 @@ class ScoreIndicator {
         this.indicatorElement.setAttribute('aria-label', 'Open TweetFilter AI score details');
         this.indicatorElement.title = 'Open TweetFilter AI score details';
 
-        initialTweetArticle.appendChild(this.indicatorElement);
-        this._attachIndicatorToMetadataRow(initialTweetArticle);
+        if (!this._attachIndicatorToMetadataRow(initialTweetArticle)) initialTweetArticle.appendChild(this.indicatorElement);
+        if (isMobileDevice()) this.indicatorElement.classList.add('mobile-indicator');
+        this._updateIndicatorUI();
+        this._registerDomListener(this.indicatorElement, 'pointerenter', this._getBoundMethodHandler('_handleMouseEnter'));
+        this._registerDomListener(this.indicatorElement, 'pointerleave', this._getBoundMethodHandler('_handleMouseLeave'));
+        this._registerDomListener(this.indicatorElement, 'click', this._getBoundMethodHandler('_handleIndicatorClick'));
+    }
+
+    // Most timeline scores are never opened. Render the latest state on first use.
+    _createTooltip() {
+        this._boundHandlers = {};
+        this.questionTexts = new WeakMap();
+        this.filePreviews = new Map();
+        this.expandedReasoningTurns = new Set();
 
         this.tooltipElement = document.createElement('div');
         this.tooltipElement.className = 'score-description';
         this.tooltipElement.style.display = 'none';
 
         if (isMobileDevice()) {
+            this.tooltipElement.classList.add('mobile-tooltip');
             this.tooltipElement.style.touchAction = 'pan-x pan-y pinch-zoom';
         }
 
@@ -299,32 +261,6 @@ class ScoreIndicator {
         }
         this.customQuestionContainer.appendChild(this.customQuestionButton);
 
-        if (isMobileDevice() && this.customQuestionInput) {
-            const initialScroll = this.tooltipScrollableContentElement?.scrollTop || 0;
-
-            setTimeout(() => {
-                if (!this.customQuestionInput || !this.tooltipScrollableContentElement) {
-                    return;
-                }
-
-                const preventScroll = (e) => {
-                    this.tooltipScrollableContentElement.scrollTop = initialScroll;
-                    e.preventDefault();
-                };
-
-                this.tooltipScrollableContentElement.addEventListener('scroll', preventScroll, { passive: false });
-                this.customQuestionInput.focus({ preventScroll: true });
-                this.customQuestionInput.blur();
-
-                setTimeout(() => {
-                    this.tooltipScrollableContentElement?.removeEventListener('scroll', preventScroll);
-                    if (this.tooltipScrollableContentElement) {
-                        this.tooltipScrollableContentElement.scrollTop = initialScroll;
-                    }
-                }, 100);
-            }, 50);
-        }
-
         if (supportsImages) {
             this.followUpImageContainer = document.createElement('div');
             this.followUpImageContainer.className = 'tooltip-follow-up-image-preview-container';
@@ -375,14 +311,9 @@ class ScoreIndicator {
 
         document.body.appendChild(this.tooltipElement);
 
-        if (isMobileDevice()) {
-            this.indicatorElement?.classList.add('mobile-indicator');
-            this.tooltipElement?.classList.add('mobile-tooltip');
-        }
-
-        this._updateIndicatorUI();
+        this._addTooltipListeners();
+        if (this.isPinned) this.pin();
         this._updateTooltipUI();
-
         this.autoScrollConversation = true;
         if (this.conversationContainerElement) {
             this._registerDomListener(
@@ -509,77 +440,6 @@ class ScoreIndicator {
     }
 
     /**
-     * Simulates initial tap events on mobile interactive elements to bypass
-     * the first-tap scrolling issue that occurs on some mobile browsers.
-     * @private
-     */
-    _simulateInitialMobileTaps() {
-
-        setTimeout(() => {
-
-            const elementsToTap = [
-                this.customQuestionInput,
-                this.customQuestionButton,
-                this.reasoningToggle,
-                this.metadataToggle
-            ].filter(el => el);
-
-            elementsToTap.forEach(element => {
-                try {
-
-                    const touchEvent = new TouchEvent('touchstart', {
-                        bubbles: true,
-                        cancelable: true,
-                        view: window,
-                        touches: [new Touch({
-                            identifier: Date.now(),
-                            target: element,
-                            clientX: 0,
-                            clientY: 0,
-                            screenX: 0,
-                            screenY: 0,
-                            pageX: 0,
-                            pageY: 0,
-                        })]
-                    });
-                    element.dispatchEvent(touchEvent);
-
-                    const touchEndEvent = new TouchEvent('touchend', {
-                        bubbles: true,
-                        cancelable: true,
-                        view: window,
-                        changedTouches: [new Touch({
-                            identifier: Date.now(),
-                            target: element,
-                            clientX: 0,
-                            clientY: 0,
-                            screenX: 0,
-                            screenY: 0,
-                            pageX: 0,
-                            pageY: 0,
-                        })]
-                    });
-                    element.dispatchEvent(touchEndEvent);
-                } catch (e) {
-
-                    try {
-                        const event = document.createEvent('TouchEvent');
-                        event.initTouchEvent('touchstart', true, true);
-                        element.dispatchEvent(event);
-                    } catch (fallbackError) {
-
-                        element.click();
-
-                        if (element.blur) {
-                            element.blur();
-                        }
-                    }
-                }
-            });
-        }, 100);
-    }
-
-    /**
      * Returns a memoized instance-bound handler for a class method.
      * @param {string} methodName
      * @returns {Function}
@@ -628,14 +488,7 @@ class ScoreIndicator {
         this._listenerTeardowns = [];
     }
 
-    /** Adds necessary event listeners to the indicator and tooltip. */
-    _addEventListeners() {
-        if (!this.indicatorElement || !this.tooltipElement) return;
-
-        this._registerDomListener(this.indicatorElement, 'pointerenter', this._getBoundMethodHandler('_handleMouseEnter'));
-        this._registerDomListener(this.indicatorElement, 'pointerleave', this._getBoundMethodHandler('_handleMouseLeave'));
-        this._registerDomListener(this.indicatorElement, 'click', this._getBoundMethodHandler('_handleIndicatorClick'));
-
+    _addTooltipListeners() {
         this._registerDomListener(this.tooltipElement, 'pointerenter', this._getBoundMethodHandler('_handleTooltipMouseEnter'));
         this._registerDomListener(this.tooltipElement, 'pointerleave', this._getBoundMethodHandler('_handleTooltipMouseLeave'));
 
@@ -1341,9 +1194,7 @@ class ScoreIndicator {
         this.currentFollowUpSource = 'revision';
         this._setFollowUpControlsDisabled(true, isReroll ? 'Rerolling...' : 'Resubmitting...');
 
-        const currentCache = tweetCache.get(this.tweetId) || {};
         tweetCache.set(this.tweetId, {
-            ...currentCache,
             qaConversationHistory: historyPrefix,
             lastAnswer: '',
             questions: [],
@@ -1763,7 +1614,6 @@ class ScoreIndicator {
         const historyForApiCall = [...this.qaConversationHistory, userApiMessage];
 
         this._clearFollowUpImage();
-        this._updateTooltipUI();
         this.questions = [];
         this._updateTooltipUI();
 
@@ -1955,7 +1805,7 @@ class ScoreIndicator {
     }
 
     _clearFollowUpImage() {
-        this.filePreviews.clear();
+        this.filePreviews?.clear();
         this.uploadedImageDataUrls = [];
         if (this.followUpImageContainer) {
             this.followUpImageContainer.innerHTML = '';
@@ -2094,8 +1944,8 @@ class ScoreIndicator {
             this.metadataContent.style.maxHeight = '0';
             this.metadataContent.style.padding = '0 10px';
         }
-        if (this.tooltipElement) {
-        }
+        this.expandedReasoningTurns?.clear();
+        if (this.tooltipElement) this.tooltipElement.dataset.autoScroll = 'true';
         if (this.tooltipScrollableContentElement) {
             this.tooltipScrollableContentElement.scrollTop = 0;
         }
@@ -2247,8 +2097,9 @@ class ScoreIndicator {
         const scoreChanged = score !== null && this.score !== score;
         const descriptionChanged = description !== '' && this.description !== description;
         const reasoningChanged = reasoning !== '' && this.reasoning !== reasoning;
-        const metadataChanged = metadata !== null && JSON.stringify(this.metadata) !== JSON.stringify(metadata);
-        const questionsChanged = questions !== undefined && JSON.stringify(this.questions) !== JSON.stringify(questions);
+        const metadataChanged = metadata !== null && metadata !== this.metadata;
+        const questionsChanged = questions !== undefined &&
+            (questions.length !== this.questions.length || questions.some((value, i) => value !== this.questions[i]));
 
         if (!statusChanged && !scoreChanged && !descriptionChanged && !reasoningChanged && !metadataChanged && !questionsChanged) {
 
@@ -2268,13 +2119,8 @@ class ScoreIndicator {
         if (questionsChanged) this.questions = questions;
 
         if (statusChanged) {
-            const shouldAutoScroll = (this.status === TweetRatingStatus.PENDING || this.status === TweetRatingStatus.STREAMING);
-            if (this.autoScroll !== shouldAutoScroll) {
-                this.autoScroll = shouldAutoScroll;
-
-                if (this.tooltipElement) {
-                }
-            }
+            this.autoScroll = isActiveTweetStatus(this.status);
+            if (this.tooltipElement) this.tooltipElement.dataset.autoScroll = String(this.autoScroll);
         }
 
         if (statusChanged || scoreChanged) {
@@ -2291,7 +2137,8 @@ class ScoreIndicator {
 
     /** Shows the tooltip and positions it correctly. */
     show() {
-        if (!this.tooltipElement) return;
+        if (!this.indicatorElement) return;
+        if (!this.tooltipElement) this._createTooltip();
 
         this.isVisible = true;
         this.tooltipElement.style.display = 'flex';
@@ -2374,8 +2221,7 @@ class ScoreIndicator {
 
         ScoreIndicatorRegistry.remove(this.tweetId);
 
-        this.filePreviews.clear();
-
+        this.filePreviews?.clear();
         this.tweetArticle = null;
         this.indicatorElement = null;
         this.tooltipElement = null;
@@ -2423,6 +2269,7 @@ class ScoreIndicator {
 
     /** Finds the current DOM element for the tweet article based on tweetId. */
     findCurrentArticleElement() {
+        if (this.tweetArticle?.isConnected && getTweetID(this.tweetArticle) === this.tweetId) return this.tweetArticle;
         const timeline = document.querySelector('main') || document.querySelector('div[data-testid="primaryColumn"]');
         if (!timeline) return null;
         const linkSelector = `a[href*="/status/${this.tweetId}"]`;
@@ -2647,16 +2494,8 @@ class ScoreIndicator {
 
         this._syncConversationHistoryApiIndices();
 
-        if (this.isPinned) {
-            this.pinButton.innerHTML = '📍';
-            this.pinButton.setAttribute('aria-label', 'Unpin score details');
-            this.tooltipElement?.classList.add('pinned');
-        } else {
-            this.pinButton.innerHTML = '📌';
-            this.pinButton.setAttribute('aria-label', 'Pin score details');
-            this.tooltipElement?.classList.remove('pinned');
-        }
-
+        if (this.tooltipElement && this.isPinned) this.pin();
+        else if (this.tooltipElement?.classList.contains('pinned')) this.unpin();
         this._updateIndicatorUI();
         this._updateTooltipUI();
     }
@@ -2752,7 +2591,7 @@ class ScoreIndicator {
     _performConversationAutoScroll() {
         if (!this.conversationContainerElement || !this.autoScrollConversation) return;
         requestAnimationFrame(() => {
-            this.conversationContainerElement.scrollTo({
+            this.conversationContainerElement?.scrollTo({
                 top: this.conversationContainerElement.scrollHeight,
                 behavior: 'instant'
             });
@@ -2776,11 +2615,9 @@ const ScoreIndicatorRegistry = {
             return null;
         }
 
-        if (this.managers.has(tweetId)) {
-            const existingManager = this.managers.get(tweetId);
-
-            return existingManager;
-        } else if (tweetArticle) {
+        const manager = this.managers.get(tweetId);
+        if (manager) return manager;
+        if (tweetArticle) {
             try {
 
                 tweetArticle.querySelector('.score-indicator')?.remove();
@@ -2813,8 +2650,10 @@ const ScoreIndicatorRegistry = {
      * @param {string} tweetId
      */
     remove(tweetId) {
-        if (this.managers.has(tweetId)) {
-            this.managers.delete(tweetId);
+        if (this.managers.delete(tweetId)) {
+            tweetProcessingState.clear(tweetId);
+            tweetProcessingState.resetRetries(tweetId);
+            pendingThreadTweets.delete(tweetId);
         }
     },
 
@@ -2822,24 +2661,8 @@ const ScoreIndicatorRegistry = {
      * Cleans up managers whose corresponding tweet articles are no longer in the main timeline DOM.
      */
     cleanupOrphaned() {
-        let removedCount = 0;
-        const observedTimeline = document.querySelector('main') || document.querySelector('div[data-testid="primaryColumn"]');
-
-        if (!observedTimeline) return;
-
-        const visibleTweetIds = new Set();
-        observedTimeline.querySelectorAll('article[data-testid="tweet"]').forEach(article => {
-            const id = getTweetID(article);
-            if (id) visibleTweetIds.add(id);
-        });
-
-        for (const [tweetId, manager] of this.managers.entries()) {
-            const isConnected = manager.indicatorElement?.isConnected;
-            const isVisible = visibleTweetIds.has(tweetId);
-            if (!isConnected || !isVisible) {
-                manager.destroy();
-                removedCount++;
-            }
+        for (const manager of this.managers.values()) {
+            if (!manager.indicatorElement?.isConnected || !manager.tweetArticle?.isConnected) manager.destroy();
         }
     },
 
@@ -2849,7 +2672,7 @@ const ScoreIndicatorRegistry = {
     destroyAll() {
         console.log(`[Registry] Destroying all ${this.managers.size} indicators.`);
 
-        [...this.managers.values()].forEach(manager => manager.destroy());
+        for (const manager of this.managers.values()) manager.destroy();
         this.managers.clear();
     }
 };

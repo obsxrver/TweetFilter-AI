@@ -77,9 +77,12 @@ Legacy `tweetRatings` data and numbered `tweetRatings.v2.*` buckets are imported
 and removed only after their replacement entries and index are saved. Interrupted
 streams are discarded. Image-capable model metadata is kept only for the two
 selected models instead of storing the full list of model IDs.
-Cache reads return independent snapshots; use `tweetCache.set(id, patch)` for changes.
+Cache reads return independent snapshots. Use `tweetCache.set(id, patch)` for changes.
+Stored entries omit empty fields. Streaming patches reuse unchanged conversation
+data, and the index only needs a write when its membership changes or needs repair.
 The old immediate-save argument is accepted for compatibility; completed results save
 immediately regardless of that flag.
 
 Run regression tests with `node --test tests/*.test.js` and rebuild the userscript
-with `python combine-src.py`.
+with `python combine-src.py`. Use `python combine-src.py --minify` to rebuild both
+versions locally. This option uses Node.js and npx to run Terser 5.39.0.

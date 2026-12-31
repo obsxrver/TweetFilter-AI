@@ -2,7 +2,8 @@
 import os
 import re
 import argparse
-import requests
+import shutil
+import subprocess
 
 # Set up command line arguments
 parser = argparse.ArgumentParser(description='Combine TweetFilter-AI source files into a single userscript.')
@@ -131,10 +132,6 @@ for resource in resources:
 combined_lines.append("    // Apply CSS\n")
 combined_lines.append("    GM_addStyle(STYLE);\n\n")
 
-# Set menu HTML
-combined_lines.append("    // Set menu HTML\n")
-combined_lines.append("    GM_setValue('menuHTML', MENU);\n\n")
-
 # Add all JavaScript files except header of the main file
 for js_file in files_to_combine:
     combined_lines.append(f"    // ----- {js_file} -----\n")
@@ -169,7 +166,7 @@ combined_content = re.sub(r'\n\s*\n', '\n', combined_content)
 
 # Always write the non-minified version
 output_file = "TweetFilter-AI.user.js"
-with open(output_file, 'w', encoding='utf-8') as f:
+with open(output_file, 'w', encoding='utf-8', newline='\n') as f:
     f.write(combined_content)
 
 status_message = f"Successfully created {output_file}"
@@ -178,25 +175,18 @@ comment_status = " (without comments)" if args.nocomment else ""
 
 # Create minified version if requested
 if args.minify:
-    try:
-        print("Minifying JavaScript code...")
-        # Remove header before minifying
-        code_without_header = combined_content[len(userscript_header):]
-        
-        response = requests.post(
-            'https://www.toptal.com/developers/javascript-minifier/api/raw',
-            data=dict(input=code_without_header)
-        )
-        if response.status_code == 200:
-            minified_output = "TweetFilter-AI.minified.user.js"
-            with open(minified_output, 'w', encoding='utf-8') as f:
-                # Write header first, then minified code
-                f.write(userscript_header)
-                f.write(response.text)
-            print(f"Successfully created {minified_output} (minified)")
-        else:
-            print(f"Warning: Minification failed with status code {response.status_code}")
-    except Exception as e:
-        print(f"Warning: Minification failed with error: {str(e)}")
+    npx = shutil.which('npx')
+    if not npx:
+        parser.error('--minify requires Node.js and npx')
+    result = subprocess.run(
+        [npx, '--yes', 'terser@5.39.0', '--compress', '--mangle'],
+        input=combined_content[len(userscript_header):].encode('utf-8'),
+        stdout=subprocess.PIPE, check=True
+    )
+    minified_output = "TweetFilter-AI.minified.user.js"
+    with open(minified_output, 'wb') as f:
+        f.write(userscript_header.encode('utf-8'))
+        f.write(result.stdout)
+    print(f"Successfully created {minified_output} (minified)")
 
 print(status_message + log_status + comment_status)

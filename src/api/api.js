@@ -224,12 +224,10 @@ ${currentInstructions}`}]
         try {
             let result;
             if (useStreaming) {
-                result = await rateTweetStreaming(requestBody, apiKey, tweetId, tweetArticle, saveCacheImmediately);
+                result = await rateTweetStreaming(requestBody, apiKey, tweetId, indicatorInstance);
             } else {
-                result = await rateTweet(requestBody, apiKey, tweetId, saveCacheImmediately);
+                result = await rateTweet(requestBody, apiKey);
             }
-            cleanupRequest();
-
             if (!result.error && result.content) {
                 indicatorInstance.updateInitialReviewAndBuildHistory({
                     fullContext: tweetContext,
@@ -271,22 +269,10 @@ ${currentInstructions}`}]
                 };
             }
 
-            if (attempt < maxRetries && (result.error || !result.content)) {
-                const backoffDelay = Math.pow(attempt, 2) * 1000;
-                await new Promise(resolve => setTimeout(resolve, backoffDelay));
-            } else if (result.error || !result.content) {
-
-                throw new Error(result.content || "Failed to get valid rating content after multiple attempts");
-            }
-
+            throw new Error(result.content || "Failed to get valid rating content after multiple attempts");
         } catch (error) {
-            cleanupRequest();
             console.error(`API error during attempt ${attempt}:`, error);
-            if (attempt < maxRetries) {
-                const backoffDelay = Math.pow(attempt, 2) * 1000;
-                await new Promise(resolve => setTimeout(resolve, backoffDelay));
-            } else {
-
+            if (attempt === maxRetries) {
                 const errorContent = `Failed to get valid rating after multiple attempts: ${error.message}`;
                 indicatorInstance.updateInitialReviewAndBuildHistory({
                     fullContext: tweetContext,
@@ -325,35 +311,11 @@ ${currentInstructions}`}]
                     qaConversationHistory: indicatorInstance.qaConversationHistory
                 };
             }
+        } finally {
+            cleanupRequest();
         }
+        await new Promise(resolve => setTimeout(resolve, attempt ** 2 * 1000));
     }
-
-    cleanupRequest();
-    const fallbackError = "Unexpected failure in rating process.";
-    indicatorInstance.updateInitialReviewAndBuildHistory({
-        fullContext: tweetContext,
-        mediaUrls: mediaUrls,
-        apiResponseContent: JSON.stringify({
-            Response: fallbackError,
-            Score: 5,
-            Question1: 'N/A',
-            Question2: 'N/A',
-            Question3: 'N/A'
-        }),
-        reviewSystemPrompt: REVIEW_SYSTEM_PROMPT,
-        followUpSystemPrompt: FOLLOW_UP_SYSTEM_PROMPT,
-        userInstructions: currentInstructions
-    });
-    return {
-        score: 5,
-        content: fallbackError,
-        reasoning: "",
-        questions: [],
-        lastAnswer: "",
-        error: true,
-        data: null,
-        qaConversationHistory: indicatorInstance.qaConversationHistory
-    };
 }
 
 /**
@@ -363,9 +325,7 @@ ${currentInstructions}`}]
  * @param {string} apiKey - API key for authentication
  * @returns {Promise<{content: string, reasoning: string, error: boolean, data: any}>} The rating result
  */
-async function rateTweet(request, apiKey, tweetId, saveCacheImmediately = true) {
-    const existingScore = tweetCache.get(tweetId)?.score;
-
+async function rateTweet(request, apiKey) {
     const result = await getCompletion(request, apiKey);
 
     if (!result.error && result.data?.choices?.[0]?.message) {
@@ -381,15 +341,6 @@ async function rateTweet(request, apiKey, tweetId, saveCacheImmediately = true) 
                 data: result.data
             };
         }
-
-        const score = existingScore ?? parsedResponse.score;
-
-        tweetCache.set(tweetId, {
-            score: score,
-            description: content,
-            streaming: false,
-            metadata: extractCompletionMetadata(result.data)
-        }, saveCacheImmediately);
 
         return {
             content,
@@ -413,155 +364,34 @@ async function rateTweet(request, apiKey, tweetId, saveCacheImmediately = true) 
  * @param {Object} request - The formatted request body
  * @param {string} apiKey - API key for authentication
  * @param {string} tweetId - The tweet ID
- * @param {Element} tweetArticle - Optional: The tweet article DOM element (for streaming updates)
- * @returns {Promise<{content: string, reasoning: string, error: boolean, data: any}>} The rating result including final content and reasoning
+ * @param {ScoreIndicator} indicatorInstance - Receives interim streaming updates.
  */
-async function rateTweetStreaming(request, apiKey, tweetId, tweetArticle, saveCacheImmediately = true) {
-
-    if (window.activeStreamingRequests && window.activeStreamingRequests[tweetId]) {
-        console.log(`Aborting existing streaming request for tweet ${tweetId}`);
-        window.activeStreamingRequests[tweetId].abort();
-        delete window.activeStreamingRequests[tweetId];
-    }
-
-    const existingCache = tweetCache.get(tweetId);
-    if (!existingCache || existingCache.score === undefined || existingCache.score === null) {
-        tweetCache.set(tweetId, {
-            streaming: true,
-            timestamp: Date.now(),
-            description: "",
-            reasoning: "",
-            questions: [],
-            lastAnswer: "",
-            score: null
-        }, saveCacheImmediately);
-    }
-
+function rateTweetStreaming(request, apiKey, tweetId, indicatorInstance) {
     return new Promise((resolve, reject) => {
-
-        const indicatorInstance = ScoreIndicatorRegistry.get(tweetId, tweetArticle);
-        if (!indicatorInstance) {
-             console.error(`[API Stream] Could not get/create ScoreIndicator for ${tweetId}. Aborting stream setup.`);
-
-             if (tweetCache.has(tweetId)) {
-                 tweetCache.set(tweetId, { streaming: false, error: "Indicator initialization failed" });
-             }
-             return reject(new Error(`ScoreIndicator instance could not be initialized for tweet ${tweetId}`));
-        }
-
-        let aggregatedContent = existingCache?.description || "";
-        let aggregatedReasoning = existingCache?.reasoning || "";
-        let finalData = null;
-        let score = existingCache?.score || null;
-
+        let score = null;
         getCompletionStreaming(
             request,
             apiKey,
 
-            (chunkData) => {
-                aggregatedContent = chunkData.content || aggregatedContent;
-                aggregatedReasoning = chunkData.reasoning || aggregatedReasoning;
-
-                const streamedScore = extractTweetFilterScore(aggregatedContent);
-                if (streamedScore !== null) {
-                    score = streamedScore;
-                }
-
-                 indicatorInstance.update({
-                    status: TweetRatingStatus.STREAMING,
-                    score: score,
-                    description: aggregatedContent || "Rating in progress...",
-                    reasoning: aggregatedReasoning,
-                    questions: [],
-                    lastAnswer: ""
-                });
-
-                if (tweetCache.has(tweetId)) {
-                    tweetCache.set(tweetId, { description: aggregatedContent, reasoning: aggregatedReasoning, score, streaming: true });
-                }
-            },
-
-            (finalResult) => {
-                console.log(finalResult);
-                aggregatedContent = finalResult.content || aggregatedContent;
-                aggregatedReasoning = finalResult.reasoning || aggregatedReasoning;
-                finalData = finalResult.data;
-                const completionMetadata = extractCompletionMetadata(finalData);
-
-                const finalParsedResponse = parseTweetFilterResponse(aggregatedContent);
-                if (finalParsedResponse.score !== null) {
-                    score = finalParsedResponse.score;
-                }
-
-                let finalStatus = TweetRatingStatus.RATED;
-
-                if (!isCompleteTweetAnalysisResponse(finalParsedResponse)) {
-                    console.warn(`[API Stream] Invalid JSON response for tweet ${tweetId}. Content: ${aggregatedContent.substring(0, 100)}...`);
-                    finalStatus = TweetRatingStatus.ERROR;
-                    score = 5;
-                    aggregatedContent = JSON.stringify({
-                        Response: `${finalParsedResponse.response || aggregatedContent}\n\nThe model returned an invalid tweet-analysis JSON response.`,
-                        Score: score,
-                        Question1: finalParsedResponse.questions[0] || 'N/A',
-                        Question2: finalParsedResponse.questions[1] || 'N/A',
-                        Question3: finalParsedResponse.questions[2] || 'N/A'
-                    });
-                }
-
-                const finalCacheData = {
-                    score: score,
-                    description: aggregatedContent,
-                    reasoning: aggregatedReasoning,
-                    streaming: false,
-                    timestamp: Date.now(),
-                    error: finalStatus === TweetRatingStatus.ERROR ? "Invalid tweet-analysis JSON response" : undefined,
-                    metadata: completionMetadata
-                };
-                tweetCache.set(tweetId, finalCacheData, saveCacheImmediately);
-
+            ({ content, reasoning }) => {
+                score = extractTweetFilterScore(content) ?? score;
                 indicatorInstance.update({
-                    status: finalStatus,
-                    score: score,
-                    description: aggregatedContent,
-                    reasoning: aggregatedReasoning,
-                    questions: extractFollowUpQuestions(aggregatedContent),
-                    lastAnswer: "",
-                    metadata: completionMetadata
+                    status: TweetRatingStatus.STREAMING, score,
+                    description: content || "Rating in progress...", reasoning, questions: []
                 });
-
-                if (tweetArticle) {
-                    filterSingleTweet(tweetArticle, saveCacheImmediately);
-                }
-
-                resolve({
-                    score: score,
-                    content: aggregatedContent,
-                    reasoning: aggregatedReasoning,
-                    error: finalStatus === TweetRatingStatus.ERROR,
-                    cached: false,
-                    data: finalData,
-                    metadata: completionMetadata
-                });
-            },
-
-            (errorData) => {
-                 console.error(`[API Stream Error] Tweet ${tweetId}: ${errorData.message}`);
-
-                indicatorInstance.update({
-                    status: TweetRatingStatus.ERROR,
-                    score: 5,
-                    description: `Stream Error: ${errorData.message}`,
-                    reasoning: '',
-                    questions: [],
-                    lastAnswer: ''
-                });
-
                 if (tweetCache.has(tweetId)) {
-                     tweetCache.set(tweetId, { streaming: false, error: errorData.message, score: 5, description: `Stream Error: ${errorData.message}` });
+                    tweetCache.set(tweetId, { description: content, reasoning, score, streaming: true });
                 }
-
-                reject(new Error(errorData.message));
             },
+            ({ content, reasoning, data }) => {
+                if (!isCompleteTweetAnalysisResponse(parseTweetFilterResponse(content))) {
+                    reject(new Error('The model returned an invalid tweet-analysis JSON response.'));
+                    return;
+                }
+                // The caller saves the final score and conversation together.
+                resolve({ content, reasoning, data, metadata: extractCompletionMetadata(data) });
+            },
+            error => reject(new Error(error.message)),
             30000,
             tweetId
         );
@@ -578,7 +408,7 @@ async function rateTweetStreaming(request, apiKey, tweetId, tweetArticle, saveCa
  * @returns {Promise<{systemMessage: object, tweetContextContent: object[]}>} The system prompt and tweet context content.
  */
 async function buildUnratedTweetConversationHistory(tweetId, apiKey, tweetArticle) {
-    const cachedEntry = tweetCache.get(tweetId);
+    const cachedEntry = tweetArticle ? null : tweetCache.get(tweetId);
     const fullContext = tweetArticle ? await getFullContext(tweetArticle, tweetId, apiKey)
         : cachedEntry?.fullContext?.tweet ? cachedEntry.fullContext
         : cachedEntry?.tweet ? { tweet: cachedEntry.tweet, ancestors: [] } : null;
@@ -656,7 +486,6 @@ function mergeConsecutiveUserMessages(messages) {
  */
 async function answerFollowUpQuestion(tweetId, qaHistoryForApiCall, apiKey, tweetArticle, indicatorInstance) {
     const questionTextForLogging = qaHistoryForApiCall.find(m => m.role === 'user' && m === qaHistoryForApiCall[qaHistoryForApiCall.length - 1])?.content.find(c => c.type === 'text')?.text || "User's question";
-    console.log(`[FollowUp] Answering question for ${tweetId}: "${questionTextForLogging}" using full history.`);
     const useStreaming = browserGet('enableStreaming', false);
 
     if (!qaHistoryForApiCall.some(message => message.role === 'system')) {
@@ -714,7 +543,6 @@ async function answerFollowUpQuestion(tweetId, qaHistoryForApiCall, apiKey, twee
     if(browserGet('enableWebSearch',false)){
         request.tools = [{type: "openrouter:web_search"}];
     }
-    console.log(`followup request: ${JSON.stringify(request)}`);
 
     if (selectedModel.includes('gemini')) {
         request.config = { safetySettings: safetySettings };
@@ -724,123 +552,45 @@ async function answerFollowUpQuestion(tweetId, qaHistoryForApiCall, apiKey, twee
     }
 
     try {
-        try {
-            let finalAnswerContent = "*Processing...*";
-            let finalQaHistory = [...qaHistoryForApiCall];
-
-            if (useStreaming) {
-                await new Promise((resolve, reject) => {
-                    let aggregatedContent = "";
-                    let aggregatedReasoning = "";
-
-                    getCompletionStreaming(
-                        request, apiKey,
-
-                        (chunkData) => {
-                            aggregatedContent = chunkData.content || aggregatedContent;
-                            aggregatedReasoning = chunkData.reasoning || aggregatedReasoning;
-
-                            indicatorInstance.renderStreamingAnswer(aggregatedContent, aggregatedReasoning);
-                        },
-
-                        (result) => {
-                            finalAnswerContent = result.content || aggregatedContent;
-                            const finalReasoning = result.reasoning || aggregatedReasoning;
-                            const parsedAnswer = parseTweetFilterResponse(finalAnswerContent);
-
-                            if (!isCompleteConversationResponse(parsedAnswer)) {
-                                reject(new Error('The model returned an invalid conversation JSON response.'));
-                                return;
-                            }
-
-                            const assistantMessage = { role: "assistant", content: [{ type: "text", text: finalAnswerContent }] };
-                            finalQaHistory.push(assistantMessage);
-
-                            if (indicatorInstance.conversationHistory.length > 0) {
-                                const lastTurn = indicatorInstance.conversationHistory[indicatorInstance.conversationHistory.length - 1];
-                                if (lastTurn.answer === 'pending') {
-                                    lastTurn.reasoning = finalReasoning;
-                                }
-                            }
-
-                            indicatorInstance.updateAfterFollowUp({
-                                assistantResponseContent: finalAnswerContent,
-                                updatedQaHistory: finalQaHistory
-                            });
-
-                            const currentCache = tweetCache.get(tweetId) || {};
-                            currentCache.qaConversationHistory = finalQaHistory;
-
-                            currentCache.lastAnswer = parsedAnswer.response || finalAnswerContent;
-                            currentCache.questions = parsedAnswer.questions;
-                            currentCache.timestamp = Date.now();
-                            tweetCache.set(tweetId, currentCache);
-
-                            resolve();
-                        },
-
-                        (error) => {
-                            console.error("[FollowUp Stream Error]", error);
-                            const errorMessage = `Error generating answer: ${error.message}`;
-
-                            indicatorInstance.updateConversationHistoryEntry(questionTextForLogging, errorMessage);
-                            indicatorInstance.setFollowUpQuestions(tweetCache.get(tweetId)?.questions || []);
-                            indicatorInstance.refreshTooltipUI();
-
-                            const currentCache = tweetCache.get(tweetId) || {};
-                            currentCache.lastAnswer = errorMessage;
-                            currentCache.timestamp = Date.now();
-                            tweetCache.set(tweetId, currentCache);
-
-                            reject(new Error(error.message));
-                        },
-                        60000,
-                        `followup-${tweetId}`
-                    );
-                });
-            } else {
-                const result = await getCompletion(request, apiKey, 60000);
-                if (result.error || !result.data?.choices?.[0]?.message?.content) {
-                    throw new Error(result.message || "Failed to get follow-up answer.");
-                }
-                finalAnswerContent = result.data.choices[0].message.content;
-                const parsedAnswer = parseTweetFilterResponse(finalAnswerContent);
-                if (!isCompleteConversationResponse(parsedAnswer)) {
-                    throw new Error('The model returned an invalid conversation JSON response.');
-                }
-                const assistantMessage = { role: "assistant", content: [{ type: "text", text: finalAnswerContent }] };
-                finalQaHistory.push(assistantMessage);
-
-                indicatorInstance.updateAfterFollowUp({
-                    assistantResponseContent: finalAnswerContent,
-                    updatedQaHistory: finalQaHistory
-                });
-
-                const currentCache = tweetCache.get(tweetId) || {};
-                currentCache.qaConversationHistory = finalQaHistory;
-                currentCache.lastAnswer = parsedAnswer.response || finalAnswerContent;
-                currentCache.questions = parsedAnswer.questions;
-                currentCache.timestamp = Date.now();
-                tweetCache.set(tweetId, currentCache);
-            }
-        } catch (error) {
-            console.error(`[FollowUp] Error answering question for ${tweetId}:`, error);
-            const errorMessage = `Error answering question: ${error.message}`;
-            indicatorInstance.updateConversationHistoryEntry(questionTextForLogging, errorMessage);
-            indicatorInstance.setFollowUpQuestions(tweetCache.get(tweetId)?.questions || []);
-            indicatorInstance.refreshTooltipUI();
-
-            const currentCache = tweetCache.get(tweetId) || {};
-            currentCache.lastAnswer = errorMessage;
-            currentCache.timestamp = Date.now();
-            tweetCache.set(tweetId, currentCache);
-
+        let answer;
+        if (useStreaming) {
+            answer = await new Promise((resolve, reject) => {
+                getCompletionStreaming(
+                    request, apiKey,
+                    ({ content, reasoning }) => indicatorInstance.renderStreamingAnswer(content, reasoning),
+                    resolve, error => reject(new Error(error.message)), 60000, `followup-${tweetId}`
+                );
+            });
+        } else {
+            const result = await getCompletion(request, apiKey, 60000);
+            answer = result.data?.choices?.[0]?.message;
+            if (result.error || !answer?.content) throw new Error(result.message || "Failed to get follow-up answer.");
         }
+
+        const parsed = parseTweetFilterResponse(answer.content);
+        if (!isCompleteConversationResponse(parsed)) {
+            throw new Error('The model returned an invalid conversation JSON response.');
+        }
+        const lastTurn = indicatorInstance.conversationHistory.at(-1);
+        if (lastTurn?.answer === 'pending') lastTurn.reasoning = answer.reasoning || '';
+        const history = [...qaHistoryForApiCall, {
+            role: 'assistant', content: [{ type: 'text', text: answer.content }]
+        }];
+        indicatorInstance.updateAfterFollowUp({
+            assistantResponseContent: answer.content, updatedQaHistory: history
+        });
+        tweetCache.set(tweetId, {
+            qaConversationHistory: history,
+            lastAnswer: parsed.response || answer.content,
+            questions: parsed.questions
+        });
+    } catch (error) {
+        console.error(`[FollowUp] Error answering question for ${tweetId}:`, error);
+        const message = `Error answering question: ${error.message}`;
+        indicatorInstance.updateConversationHistoryEntry(questionTextForLogging, message);
+        indicatorInstance.setFollowUpQuestions(tweetCache.get(tweetId)?.questions || []);
+        tweetCache.set(tweetId, { lastAnswer: message });
     } finally {
-
-        if (indicatorInstance && typeof indicatorInstance.finalizeFollowUpInteraction === 'function') {
-            indicatorInstance.finalizeFollowUpInteraction();
-        }
+        indicatorInstance.finalizeFollowUpInteraction();
     }
 }
-

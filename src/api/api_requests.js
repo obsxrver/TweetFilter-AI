@@ -110,15 +110,16 @@ function createSseEventParser(onData) {
 
     return {
         push(chunk) {
-            lineBuffer += String(chunk || "");
-
-            let newlineIndex = lineBuffer.indexOf("\n");
-            while (newlineIndex !== -1) {
-                const line = lineBuffer.slice(0, newlineIndex);
-                lineBuffer = lineBuffer.slice(newlineIndex + 1);
+            const text = String(chunk || "");
+            let start = 0;
+            let end;
+            while ((end = text.indexOf("\n", start)) !== -1) {
+                const line = lineBuffer + text.slice(start, end);
+                lineBuffer = "";
+                start = end + 1;
                 if (processLine(line)) return true;
-                newlineIndex = lineBuffer.indexOf("\n");
             }
+            lineBuffer += text.slice(start);
             return false;
         },
 
@@ -152,7 +153,6 @@ function getCompletionStreaming(request, apiKey, onChunk, onComplete, onError, t
         stream: true
     };
 
-    let fullResponse = "";
     let content = "";
     let reasoning = "";
     let responseObj = null;
@@ -160,7 +160,6 @@ function getCompletionStreaming(request, apiKey, onChunk, onComplete, onError, t
     let streamTimeout = null;
     let usingReadableStream = false;
     let fallbackResponseSnapshot = "";
-    console.log(streamingRequest);
 
     const removeActiveRequest = () => {
         if (tweetId && window.activeStreamingRequests) {
@@ -178,7 +177,6 @@ function getCompletionStreaming(request, apiKey, onChunk, onComplete, onError, t
             onComplete({
                 content: content,
                 reasoning: reasoning,
-                fullResponse: fullResponse,
                 data: responseObj,
                 ...extra
             });
@@ -247,7 +245,6 @@ function getCompletionStreaming(request, apiKey, onChunk, onComplete, onError, t
     const ingestTransportText = (chunk) => {
         if (!chunk || streamComplete) return false;
 
-        fullResponse += chunk;
         resetStreamTimeout();
         return sseParser.push(chunk);
     };
@@ -278,8 +275,6 @@ function getCompletionStreaming(request, apiKey, onChunk, onComplete, onError, t
         let newText = responseText;
         if (responseText.startsWith(fallbackResponseSnapshot)) {
             newText = responseText.slice(fallbackResponseSnapshot.length);
-        } else if (responseText.startsWith(fullResponse)) {
-            newText = responseText.slice(fullResponse.length);
         }
 
         fallbackResponseSnapshot = responseText;
@@ -433,13 +428,7 @@ function getCompletionStreaming(request, apiKey, onChunk, onComplete, onError, t
 
             removeActiveRequest();
 
-            if (tweetId && tweetCache.has(tweetId)) {
-                const entry = tweetCache.get(tweetId);
-
-                if (entry.streaming && (entry.score === undefined || entry.score === null)) {
-                    tweetCache.delete(tweetId);
-                }
-            }
+            if (tweetId && tweetCache.get(tweetId)?.streaming) tweetCache.delete(tweetId);
         }
     };
 
@@ -490,9 +479,8 @@ function fetchAvailableModels() {
                     });
 
                     filteredModels.sort((a, b) => (Number(b.created) || 0) - (Number(a.created) || 0));
-                    availableModels = filteredModels || [];
+                    availableModels = filteredModels;
                     rememberSelectedModelImageSupport();
-                    listedModels = [...availableModels];
                     refreshModelsUI();
                     showStatus('Models updated!');
                 }

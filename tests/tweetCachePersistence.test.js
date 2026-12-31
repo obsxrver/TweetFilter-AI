@@ -23,7 +23,7 @@ function createCache(storage = new Map(), fail = () => false) {
             return true;
         },
         updateCacheStatsUI() {},
-        isCompleteCachedRating: entry => !!entry && !entry.streaming && entry.score !== null,
+        isCompleteCachedRating: entry => !!entry && !entry.streaming && entry.score != null,
         setTimeout(fn) { timers.set(++nextTimer, fn); return nextTimer; },
         clearTimeout: id => timers.delete(id),
         document: { visibilityState: 'hidden', addEventListener: (name, fn) => events[name] = fn },
@@ -181,4 +181,50 @@ test('a follow-up conversation saves immediately without an initial rating', () 
         { role: 'assistant', content: [{ type: 'text', text: 'An answer.' }] }
     ] });
     assert.equal(createCache(h.storage).cache.get('question-only').qaConversationHistory.length, 2);
+});
+
+test('updates reuse history without rewriting the index or leaking nested objects', () => {
+    const h = createCache();
+    const part = { type: 'image_url', image_url: { url: 'original' } };
+    h.cache.set('1', { score: 0, tweet: { text: 'original' },
+        qaConversationHistory: [{ role: 'user', content: [part] }] });
+    const stored = h.cache.entries.get('1').qaConversationHistory;
+    part.image_url.url = 'modified';
+    h.cache.getTweetData('1').tweet.text = 'modified';
+    h.writes.length = 0;
+    for (let i = 0; i < 100; i++) h.cache.set('1', { description: String(i), streaming: true });
+    assert.equal(h.cache.entries.get('1').qaConversationHistory, stored);
+    assert.equal(h.cache.hasCompleteRating('1'), false);
+    h.cache.set('1', { streaming: false });
+    assert.deepEqual(h.writes.map(([key]) => key), [h.Cache.ENTRY_PREFIX + '1']);
+    const restored = createCache(h.storage).cache;
+    assert.equal(restored.scoreOf('1'), 0);
+    assert.equal(restored.get('1').tweet.text, 'original');
+    assert.equal(restored.get('1').qaConversationHistory[0].content[0].image_url.url, 'original');
+});
+
+test('duplicate and malformed index entries do not evict valid ratings', () => {
+    const storage = new Map([
+        ['tweetRating.index', JSON.stringify(['1', '1', null, '\ud800', 'bad', '2'])],
+        ['tweetRating.entry.1', '{"score":7}'],
+        ['tweetRating.entry.bad', '{'],
+        ['tweetRating.entry.2', '{"score":9}']
+    ]);
+    const h = createCache(storage);
+    h.tick();
+    assert.deepEqual(JSON.parse(storage.get(h.Cache.INDEX_KEY)), ['1', '2']);
+    assert.equal(createCache(storage).cache.get('1').score, 7);
+    assert.equal(h.cache.get('2').score, 9);
+});
+
+test('failed index writes retry on an existing entry before legacy cleanup', () => {
+    const storage = new Map([['tweetRatings', '{"1":{"score":7}}']]);
+    let fail = true;
+    const h = createCache(storage, key => fail && key === 'tweetRating.index');
+    h.tick();
+    assert.equal(storage.has('tweetRatings'), true);
+    fail = false;
+    h.cache.set('1', { score: 8, streaming: false });
+    assert.equal(storage.has('tweetRatings'), false);
+    assert.equal(createCache(storage).cache.scoreOf('1'), 8);
 });

@@ -74,11 +74,15 @@ function getTweetID(tweetArticle) {
     if (!tweetArticle) return '';
 
     const quote = getQuotedTweetContainer(tweetArticle);
-    const time = Array.from(tweetArticle.querySelectorAll(PERMALINK_SELECTOR))
-        .find(element => !quote?.contains(element));
-    const tweetId = time?.closest('a')?.getAttribute('href')?.match(/\/status\/(\d+)/)?.[1];
-    if (tweetId) return tweetId;
+    for (const time of tweetArticle.querySelectorAll(PERMALINK_SELECTOR)) {
+        if (quote?.contains(time)) continue;
+        const id = time.closest('a')?.getAttribute('href')?.match(/\/status\/(\d+)/)?.[1];
+        if (id) return id;
+    }
+    return generatedTweetID(tweetArticle);
+}
 
+function generatedTweetID(tweetArticle) {
     if (!generatedTweetIds.has(tweetArticle)) {
         generatedTweetIds.set(tweetArticle, `generated-${crypto.randomUUID()}`);
     }
@@ -88,55 +92,48 @@ function getTweetID(tweetArticle) {
 /**
  * Extracts the Twitter handle from a tweet article element.
  * @param {Element} tweetArticle - The tweet article element.
- * @returns {array} The user and quoted user handles.
+ * @returns {string} The author's handle.
  */
-function getUserHandles(tweetArticle) {
-    let handles = [];
+function getAuthorHandle(tweetArticle) {
+    const href = tweetArticle.querySelector(USER_HANDLE_SELECTOR)?.getAttribute('href');
+    return href?.startsWith('/') ? href.slice(1) : '';
+}
 
-    const handleElement = tweetArticle.querySelector(USER_HANDLE_SELECTOR);
-    if (handleElement) {
-        const href = handleElement.getAttribute('href');
-        if (href && href.startsWith('/')) {
-            handles.push(href.slice(1));
+function getUserHandles(tweetArticle, quoteContainer = getQuotedTweetContainer(tweetArticle)) {
+    const handles = [getAuthorHandle(tweetArticle)];
+    if (handles[0] && quoteContainer) {
+        const userAvatarDiv = quoteContainer.querySelector('div[data-testid^="UserAvatar-Container-"]');
+        let quotedHandle = '';
+
+        if (userAvatarDiv) {
+            const testId = userAvatarDiv.getAttribute('data-testid');
+            const avatarPrefix = 'UserAvatar-Container-';
+            if (testId?.startsWith(avatarPrefix)) {
+                quotedHandle = testId.slice(avatarPrefix.length);
+            }
         }
+
+        if (!quotedHandle) {
+            const quotedLink = quoteContainer.querySelector('a[href*="/status/"]');
+            if (quotedLink) {
+                const href = quotedLink.getAttribute('href');
+                const match = href.match(/^\/([^/]+)\/status\/\d+/);
+                quotedHandle = match?.[1] || '';
+            }
+        }
+
+        if (!quotedHandle) {
+            const quotedUserName = quoteContainer.querySelector('div[data-testid="User-Name"]');
+            const handleText = Array.from(quotedUserName?.querySelectorAll('span') || [])
+                .map(span => span.textContent?.trim() || '')
+                .find(text => /^@[A-Za-z0-9_]{1,15}$/.test(text));
+            quotedHandle = handleText ? handleText.slice(1) : '';
+        }
+
+        handles.push(quotedHandle);
     }
 
-    if (handles.length > 0) {
-        const quoteContainer = getQuotedTweetContainer(tweetArticle);
-        if (quoteContainer) {
-            const userAvatarDiv = quoteContainer.querySelector('div[data-testid^="UserAvatar-Container-"]');
-            let quotedHandle = '';
-
-            if (userAvatarDiv) {
-                const testId = userAvatarDiv.getAttribute('data-testid');
-                const avatarPrefix = 'UserAvatar-Container-';
-                if (testId?.startsWith(avatarPrefix)) {
-                    quotedHandle = testId.slice(avatarPrefix.length);
-                }
-            }
-
-            if (!quotedHandle) {
-                const quotedLink = quoteContainer.querySelector('a[href*="/status/"]');
-                if (quotedLink) {
-                    const href = quotedLink.getAttribute('href');
-                    const match = href.match(/^\/([^/]+)\/status\/\d+/);
-                    quotedHandle = match?.[1] || '';
-                }
-            }
-
-            if (!quotedHandle) {
-                const quotedUserName = quoteContainer.querySelector('div[data-testid="User-Name"]');
-                const handleText = Array.from(quotedUserName?.querySelectorAll('span') || [])
-                    .map(span => span.textContent?.trim() || '')
-                    .find(text => /^@[A-Za-z0-9_]{1,15}$/.test(text));
-                quotedHandle = handleText ? handleText.slice(1) : '';
-            }
-
-            handles.push(quotedHandle);
-        }
-    }
-
-    return handles.length > 0 ? handles : [''];
+    return handles;
 }
 
 /**
@@ -220,12 +217,13 @@ function extractWebsiteLinkPreviews(scopeElement, excludedContainer = null) {
 /** @returns {ParsedTweet} Plain content, without DOM references or rating state. */
 function parseTweet(tweetArticle) {
     const quote = getQuotedTweetContainer(tweetArticle);
-    const handles = getUserHandles(tweetArticle);
+    const handles = getUserHandles(tweetArticle, quote);
     const parseContent = (scope, handle, excluded = null) => {
         const own = selector => Array.from(scope.querySelectorAll(selector))
             .filter(element => !excluded?.contains(element));
         const time = own(PERMALINK_SELECTOR)[0];
         const link = time?.closest('a') || own('a[href*="/status/"]')[0];
+        const seenMedia = new Set();
         const media = own(`${MEDIA_IMG_SELECTOR}, ${MEDIA_VIDEO_SELECTOR}`)
             .filter(element => !element.src?.includes('/profile_images/'))
             .map(element => ({
@@ -233,7 +231,11 @@ function parseTweet(tweetArticle) {
                     /video_thumb/.test(element.src || '') ? 'video' : 'image',
                 url: element.tagName === 'VIDEO' ? element.poster : element.src,
                 alt: element.getAttribute('alt') || ''
-            })).filter(item => item.url);
+            })).filter(({ url }) => {
+                if (!url || seenMedia.has(url)) return false;
+                seenMedia.add(url);
+                return true;
+            });
         const engagement = {};
         const label = own('[role="group"][aria-label]')[0]?.getAttribute('aria-label') || '';
         for (const match of label.matchAll(/([\d,.]+[KM]?)\s+(repl(?:y|ies)|reposts?|likes?|bookmarks?|views?)/gi)) {
@@ -242,12 +244,12 @@ function parseTweet(tweetArticle) {
             engagement[key] = Math.round(parseFloat(count) * (/M$/i.test(count) ? 1e6 : /K$/i.test(count) ? 1e3 : 1));
         }
         return {
-            id: link?.getAttribute('href')?.match(/\/status\/(\d+)/)?.[1] || null,
+            id: scope === tweetArticle && !time ? null : link?.getAttribute('href')?.match(/\/status\/(\d+)/)?.[1] || null,
             author: { handle, name: extractVisibleTextWithEmoji(own('[data-testid="User-Name"] [dir="ltr"] span')[0]) },
             text: extractVisibleTextWithEmoji(own(TWEET_TEXT_SELECTOR)[0]),
             createdAt: time?.getAttribute('datetime') || null,
             url: link?.href || null,
-            media: media.filter((item, index) => media.findIndex(other => other.url === item.url) === index),
+            media,
             linkPreviews: extractWebsiteLinkPreviews(scope, excluded),
             engagement,
             quotedTweet: null,
@@ -255,7 +257,7 @@ function parseTweet(tweetArticle) {
         };
     };
     const tweet = parseContent(tweetArticle, handles[0], quote);
-    tweet.id = getTweetID(tweetArticle);
+    tweet.id ||= generatedTweetID(tweetArticle);
     if (quote) tweet.quotedTweet = parseContent(quote, handles[1] || '');
     const cell = tweetArticle.closest('[data-testid="cellInnerDiv"]');
     if (cell) cellTweets.set(cell, tweet);
@@ -267,108 +269,38 @@ function parseTweet(tweetArticle) {
  * @param {MutationRecord[]} mutationsList - List of observed mutations.
  */
 function handleMutations(mutationsList) {
-    let tweetsAdded = false;
-    let needsCleanup = false;
-
-    const shouldSkipProcessing = (element) => {
-
-        if (window.location.pathname.includes('/compose/')) return true;
-
-        if (!element) return true;
-
-        const tweetId = getTweetID(element);
-        if (tweetProcessingState.isScheduled(tweetId)) {
-            const indicator = ScoreIndicatorRegistry.get(tweetId);
-            if (indicator && indicator.status !== TweetRatingStatus.ERROR) {
-                return true;
-            }
-        }
-
-        return false;
-    };
-
+    const added = new Set();
+    let removed = false;
+    let conversationAdded = false;
+    const conversationSelector = 'div[aria-label^="Timeline: Conversation"]';
     for (const mutation of mutationsList) {
-        if (mutation.type === 'childList') {
-
-            if (mutation.addedNodes.length > 0) {
-                mutation.addedNodes.forEach(node => {
-                    if (node.nodeType === Node.ELEMENT_NODE) {
-
-                        let conversationTimeline = null;
-                        if (node.matches && node.matches('div[aria-label^="Timeline: Conversation"]')) {
-                            conversationTimeline = node;
-                        } else if (node.querySelector) {
-                            conversationTimeline = node.querySelector('div[aria-label^="Timeline: Conversation"]');
-                        }
-
-                        if (conversationTimeline) {
-                            console.log("[handleMutations] Conversation timeline detected. Triggering handleThreads.");
-
-                            setTimeout(handleThreads, 5);
-                        }
-
-                        if (node.matches && node.matches(TWEET_ARTICLE_SELECTOR)) {
-                            if (!shouldSkipProcessing(node)) {
-                                scheduleTweetProcessing(node);
-                                tweetsAdded = true;
-                            }
-                        }
-                        else if (node.querySelector) {
-                            const tweetsInside = node.querySelectorAll(TWEET_ARTICLE_SELECTOR);
-                            tweetsInside.forEach(tweet => {
-                                if (!shouldSkipProcessing(tweet)) {
-                                    scheduleTweetProcessing(tweet);
-                                    tweetsAdded = true;
-                                }
-                            });
-                        }
-                    }
-                });
-            }
-
-            if (mutation.removedNodes.length > 0) {
-                mutation.removedNodes.forEach(node => {
-                    if (node.nodeType === Node.ELEMENT_NODE) {
-
-                        if (filteredCells.has(node)) {
-                            return;
-                        }
-
-                        if (node.matches && node.matches(TWEET_ARTICLE_SELECTOR)) {
-                            const tweetId = getTweetID(node);
-                            if (tweetId) {
-                                ScoreIndicatorRegistry.get(tweetId)?.destroy();
-                                needsCleanup = true;
-                            }
-                        }
-
-                        else if (node.querySelectorAll) {
-                            const removedTweets = node.querySelectorAll(TWEET_ARTICLE_SELECTOR);
-                            removedTweets.forEach(tweet => {
-                                if (filteredCells.has(tweet.closest('[data-testid="cellInnerDiv"]'))) {
-                                    return;
-                                }
-                                const tweetId = getTweetID(tweet);
-                                if (tweetId) {
-                                    ScoreIndicatorRegistry.get(tweetId)?.destroy();
-                                    needsCleanup = true;
-                                }
-                            });
-                        }
-                    }
-                });
+        if (mutation.type !== 'childList') continue;
+        for (const node of mutation.removedNodes) {
+            if (node.nodeType !== Node.ELEMENT_NODE || filteredCells.has(node)) continue;
+            if (node.matches(TWEET_ARTICLE_SELECTOR) || node.querySelector(TWEET_ARTICLE_SELECTOR)) removed = true;
+        }
+        for (const node of mutation.addedNodes) {
+            if (node.nodeType !== Node.ELEMENT_NODE || !node.isConnected) continue;
+            if (node.matches(TWEET_ARTICLE_SELECTOR)) added.add(node);
+            else {
+                if (node.matches(conversationSelector) || node.querySelector(conversationSelector)) conversationAdded = true;
+                for (const tweet of node.querySelectorAll(TWEET_ARTICLE_SELECTOR)) added.add(tweet);
             }
         }
     }
 
-    if (tweetsAdded) {
-        setTimeout(() => {
-            applyFilteringToAll();
-        }, 100);
-    }
-
-    if (needsCleanup) {
-        ScoreIndicatorRegistry.cleanupOrphaned();
+    // A move within the timeline can appear as both a removal and an addition.
+    if (removed) ScoreIndicatorRegistry.cleanupOrphaned();
+    if (window.location.pathname.includes('/compose/')) return;
+    if (conversationAdded) handleThreads();
+    for (const article of added) {
+        const id = getTweetID(article);
+        const indicator = ScoreIndicatorRegistry.get(id);
+        if (indicator && tweetProcessingState.isScheduled(id) && indicator.status !== TweetRatingStatus.ERROR) {
+            indicator.ensureIndicatorAttached();
+            continue;
+        }
+        scheduleTweetProcessing(article);
     }
 }
 

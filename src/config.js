@@ -1,4 +1,3 @@
-const processedTweets = tweetProcessingState.processedTweetIds;
 const adAuthorCache = new Set();
 
 const PROCESSING_DELAY_MS = 1;
@@ -10,7 +9,6 @@ let lastAPICallTime = 0;
 let pendingRequests = 0;
 const MAX_RETRIES = 5;
 let availableModels = [];
-let listedModels = [];
 let selectedModel = appSettings.get('selectedModel');
 let selectedImageModel = appSettings.get('selectedImageModel');
 let showFreeModels = appSettings.getBoolean('showFreeModels');
@@ -96,15 +94,18 @@ function modelHasImageInput(model) {
   return modalities.includes('image');
 }
 
+let selectedImageSupport;
+
 function rememberSelectedModelImageSupport() {
   const support = {};
-  const previous = browserGet('selectedImageSupport', {});
   for (const modelId of [selectedModel, selectedImageModel]) {
+    const normalized = modelId?.toLowerCase();
     const model = availableModels.find(candidate => getModelIdentifierCandidates(candidate)
-      .filter(Boolean).some(value => value.toLowerCase() === modelId?.toLowerCase()));
+      .some(value => typeof value === 'string' && value.toLowerCase() === normalized));
     if (model) support[modelId] = modelHasImageInput(model);
-    else if (previous?.[modelId] === true) support[modelId] = true;
+    else if (selectedImageSupport?.[modelId] === true) support[modelId] = true;
   }
+  selectedImageSupport = support;
   browserSet('selectedImageSupport', support);
 }
 
@@ -128,27 +129,13 @@ function migrateImageSupportCache() {
 }
 
 migrateImageSupportCache();
+selectedImageSupport = browserGet('selectedImageSupport', {});
 
 /**
- * Helper function to check if a model supports images based on its architecture
+ * Checks the two selected models without rescanning the catalog for every tweet.
  * @param {string} modelId - The model ID to check
  * @returns {boolean} - Whether the model supports image input
  */
 function modelSupportsImages(modelId) {
-  if (!modelId) {
-    return false;
-  }
-
-  const normalizedModelId = modelId.toLowerCase();
-  const model = availableModels?.find(model =>
-    getModelIdentifierCandidates(model)
-      .filter(Boolean)
-      .some(value => value.toLowerCase() === normalizedModelId)
-  );
-
-  if (model) {
-    return modelHasImageInput(model);
-  }
-
-  return browserGet('selectedImageSupport', {})?.[modelId] === true;
+  return selectedImageSupport?.[modelId] === true;
 }

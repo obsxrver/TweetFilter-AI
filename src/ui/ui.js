@@ -61,12 +61,7 @@ function toggleElementVisibility(element, toggleButton, openText, closedText) {
  */
 function injectUI() {
 
-    let menuHTML;
-    if (typeof MENU !== 'undefined' && MENU) {
-        menuHTML = MENU;
-    } else {
-        menuHTML = browserGet('menuHTML');
-    }
+    const menuHTML = typeof MENU === 'undefined' ? GM_getResourceText('MENU_HTML') : MENU;
     if (!menuHTML) {
         console.error('Failed to load Menu.html resource!');
         showStatus('Error: Could not load UI components.');
@@ -255,7 +250,6 @@ function saveApiKey() {
         }
         browserSet('openrouter-api-key', apiKey);
         showStatus('API key saved successfully!');
-        fetchAvailableModels();
 
         location.reload();
     } else {
@@ -274,7 +268,7 @@ function exportCacheToJson() {
 
     try {
         const cacheData = tweetCache.cache;
-        if (!cacheData || Object.keys(cacheData).length === 0) {
+        if (!tweetCache.size) {
             showStatus('Cache is empty. Nothing to export.', 'warning');
             return;
         }
@@ -293,7 +287,7 @@ function exportCacheToJson() {
         document.body.removeChild(link);
         URL.revokeObjectURL(url);
 
-        showStatus(`Cache exported successfully (${Object.keys(cacheData).length} items).`);
+        showStatus(`Cache exported successfully (${tweetCache.size} items).`);
     } catch (error) {
         console.error('Error exporting cache:', error);
         showStatus('Error exporting cache. Check console for details.', 'error');
@@ -306,7 +300,7 @@ function clearTweetRatingsAndRefreshUI() {
 
         tweetCache.clear(true);
 
-        tweetProcessingState.resetPending();
+        tweetProcessingState.clearAll();
 
         threadRelationships = {};
         pendingThreadTweets.clear();
@@ -721,13 +715,8 @@ function refreshModelsUI() {
     const imageModelSelectContainer = document.getElementById('image-model-select-container');
     const modelFamilyFilterSelect = document.getElementById('model-family-filter');
 
-    listedModels = [...availableModels];
-
-    if (!showFreeModels) {
-        listedModels = listedModels.filter(model => !getModelSlug(model).endsWith(':free'));
-    }
-
-    listedModels.sort((a, b) => (Number(b.created) || 0) - (Number(a.created) || 0));
+    const listedModels = showFreeModels ? availableModels :
+        availableModels.filter(model => !getModelSlug(model).endsWith(':free'));
 
     syncModelFamilyFilterOptions(modelFamilyFilterSelect);
 
@@ -843,45 +832,47 @@ function createCustomSelect(container, id, options, initialSelectedValue, onChan
     searchField.appendChild(searchInput);
     selectItems.appendChild(searchField);
 
-    function renderOptions(filter = '') {
-
-        while (selectItems.childNodes.length > 1) {
-            selectItems.removeChild(selectItems.lastChild);
-        }
-
-        const filteredOptions = options.filter(opt =>
-            opt.label.toLowerCase().includes(filter.toLowerCase())
-        );
-
-        if (filteredOptions.length === 0) {
-            const noResults = document.createElement('div');
-            noResults.textContent = 'No matches found';
-            noResults.style.cssText = 'opacity: 0.7; font-style: italic; padding: 10px; text-align: center; cursor: default;';
-            selectItems.appendChild(noResults);
-        }
-
-        filteredOptions.forEach(option => {
-            const optionDiv = document.createElement('div');
-            optionDiv.textContent = option.label;
-            if (option.value === currentSelectedValue) {
-                optionDiv.classList.add('same-as-selected');
-            }
-
-            optionDiv.addEventListener('click', (e) => {
-                e.stopPropagation();
-                currentSelectedValue = option.value;
-                selectSelected.textContent = option.label;
-                selectItems.style.display = 'none';
-                selectSelected.classList.remove('select-arrow-active');
-
-                selectItems.querySelectorAll('.same-as-selected').forEach(div => div.classList.remove('same-as-selected'));
-                optionDiv.classList.add('same-as-selected');
-
-                onChange(currentSelectedValue);
+    // Build options only when opened. Reuse their nodes as the search changes.
+    function renderOptions() {
+        if (selectItems.lastElementChild === searchField) {
+            const fragment = document.createDocumentFragment();
+            options.forEach((option, index) => {
+                const node = document.createElement('div');
+                node.textContent = option.label;
+                node.dataset.index = index;
+                if (option.value === currentSelectedValue) node.classList.add('same-as-selected');
+                fragment.appendChild(node);
             });
-            selectItems.appendChild(optionDiv);
-        });
+            const empty = document.createElement('div');
+            empty.textContent = 'No matches found';
+            fragment.appendChild(empty);
+            selectItems.appendChild(fragment);
+        }
+
+        const filter = searchInput.value.toLowerCase();
+        let matches = 0;
+        let node = searchField.nextElementSibling;
+        for (const option of options) {
+            const match = !filter || option.label.toLowerCase().includes(filter);
+            if (node.hidden === match) node.hidden = !match;
+            if (match) matches++;
+            node = node.nextElementSibling;
+        }
+        node.hidden = matches > 0;
     }
+
+    selectItems.addEventListener('click', event => {
+        const option = options[event.target.dataset.index];
+        if (!option) return;
+        event.stopPropagation();
+        currentSelectedValue = option.value;
+        selectSelected.textContent = option.label;
+        selectItems.style.display = 'none';
+        selectSelected.classList.remove('select-arrow-active');
+        selectItems.querySelector('.same-as-selected')?.classList.remove('same-as-selected');
+        event.target.classList.add('same-as-selected');
+        onChange(currentSelectedValue);
+    });
 
     const initialOption = options.find(opt => opt.value === currentSelectedValue);
     selectSelected.textContent = initialOption ? initialOption.label : 'Select an option';
@@ -890,9 +881,7 @@ function createCustomSelect(container, id, options, initialSelectedValue, onChan
     customSelect.appendChild(selectItems);
     container.appendChild(customSelect);
 
-    renderOptions();
-
-    searchInput.addEventListener('input', () => renderOptions(searchInput.value));
+    searchInput.addEventListener('input', renderOptions);
     searchInput.addEventListener('click', e => e.stopPropagation());
 
     selectSelected.addEventListener('click', (e) => {
@@ -904,7 +893,7 @@ function createCustomSelect(container, id, options, initialSelectedValue, onChan
         if (isHidden) {
             searchInput.focus();
             searchInput.select();
-            renderOptions(searchInput.value);
+            renderOptions();
         }
     });
 }
@@ -925,8 +914,6 @@ function closeAllSelectBoxes(exceptThisOne = null) {
  */
 function resetSettings(noconfirm = false) {
     if (noconfirm || confirm('Are you sure you want to reset all settings to their default values? This will not clear your cached ratings, blacklisted handles, or instruction history.')) {
-        tweetCache.clear();
-
         const preservedHandles = [...blacklistedHandles];
         const defaults = appSettings.reset();
         selectedModel = defaults.selectedModel;
@@ -949,7 +936,7 @@ function resetSettings(noconfirm = false) {
         userDefinedInstructions = defaults.userDefinedInstructions;
 
         refreshSettingsUI();
-        fetchAvailableModels();
+        rememberSelectedModelImageSupport();
         showStatus('Settings reset to defaults');
     }
 }
@@ -993,7 +980,6 @@ function initialiseUI() {
 
     initializeEventListeners(uiContainer);
     refreshSettingsUI();
-    fetchAvailableModels();
 
     initializeFloatingCacheStats();
 

@@ -10,6 +10,7 @@ function setup({ mobile = false } = {}) {
     const timers = new Map();
     let nextTimer = 0;
     const context = vm.createContext({
+        TweetRatingStatus: { RATED: 'rated', CACHED: 'cached' },
         isMobileDevice: () => mobile,
         setTimeout: callback => { timers.set(++nextTimer, callback); return nextTimer; },
         clearTimeout: id => timers.delete(id),
@@ -136,4 +137,26 @@ test('destroy cancels pending dismissal before removing the elements', () => {
     instance.destroy();
     assert.equal(timers.size, 0);
     assert.doesNotThrow(flush);
+});
+
+test('the first open creates one tooltip from the latest state and later opens reuse it', () => {
+    const { instance } = setup();
+    const tooltip = instance.tooltipElement;
+    instance.tooltipElement = null;
+    let opens = 0;
+    instance._createTooltip = function () {
+        opens++;
+        this.tooltipElement = tooltip;
+        tooltip.textContent = this.description;
+    };
+    instance.rehydrateFromCache({ score: 8, description: 'Cached analysis' });
+    assert.equal(opens, 0);
+    instance.show();
+    assert.equal(tooltip.textContent, 'Cached analysis');
+    instance.hide();
+    instance.show();
+    assert.equal(opens, 1);
+    instance.destroy();
+    instance.show();
+    assert.equal(opens, 1);
 });

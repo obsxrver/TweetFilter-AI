@@ -84,6 +84,10 @@ function createTweetFixture() {
             return selector === 'span' ? new TestNodeList() : new TestNodeList();
         }
     };
+    const mainTime = {
+        closest: () => ({ getAttribute: () => '/shresh/status/2094209236586967178' }),
+        getAttribute: () => null
+    };
     const mainHandleLink = {
         getAttribute(name) {
             return name === 'href' ? '/shresh' : null;
@@ -145,6 +149,9 @@ function createTweetFixture() {
         },
         querySelectorAll(selector) {
             if (selector === selectors.websiteCard) return new TestNodeList(quotedWebsiteCard);
+            if (selector === selectors.text) return new TestNodeList(quotedText);
+            if (selector === 'a[href*="/status/"]') return new TestNodeList(quotedStatusLink);
+            if (selector === selectors.image + ', ' + selectors.video) return new TestNodeList(profileImage);
             return selector === 'img[src*="pbs.twimg.com"], video[poster*="pbs.twimg.com"]'
                 ? new TestNodeList(profileImage)
                 : new TestNodeList();
@@ -154,6 +161,7 @@ function createTweetFixture() {
 
     const article = {
         dataset: {},
+        closest() { return null; },
         contains(element) {
             return element === quoteContainer;
         },
@@ -165,6 +173,7 @@ function createTweetFixture() {
             return null;
         },
         querySelectorAll(selector) {
+            if (selector === selectors.permalink) return new TestNodeList(mainTime);
             if (selector === selectors.text) return new TestNodeList(mainText, quotedText);
             if (selector === `div[data-testid="User-Name"], ${selectors.text}`) {
                 return new TestNodeList(mainUserName, mainText, quotedUserName, quotedText);
@@ -195,10 +204,12 @@ function createContext() {
         setTimeout,
         tweetCache: {
             get(id) { return cache.get(id); },
-            has(id) { return cache.has(id); },
+            getTweetData(id) { return structuredClone(cache.get(id) || null); },
             set(id, value) { cache.set(id, value); }
         },
-        browserGet() { return false; }
+        appSettings: { getBoolean() { return false; } },
+        collectRatingImageUrls: () => [],
+        browserGet(key, fallback) { return fallback; }
     });
 
     vm.runInContext(`
@@ -226,17 +237,41 @@ test('home timeline context includes quoted-tweet and website-card details, not 
 
     const fullContext = await context.getFullContext(article, '2094209236586967178', 'unused');
 
-    assert.match(fullContext, /\[QUOTED_TWEET 1890000000000000000\]:/);
-    assert.match(fullContext, /Author:@dwarkesh_sp:\nQuoted tweet content/);
-    assert.match(fullContext, /\[LINK_PREVIEWS\]:/);
-    assert.match(fullContext, /URL: https:\/\/t\.co\/xwmrTCDwAz/);
-    assert.match(fullContext, /Site: mullvad\.net/);
-    assert.match(fullContext, /Title: Mullvad VPN was subject to a search warrant/);
-    assert.match(fullContext, /Description: On April 18 at least six police officers/);
-    assert.match(fullContext, /Preview image URL: https:\/\/pbs\.twimg\.com\/card_img\//);
-    assert.match(fullContext, /\[QUOTED_TWEET_LINK_PREVIEWS\]:/);
-    assert.match(fullContext, /URL: https:\/\/t\.co\/quotedCard/);
-    assert.match(fullContext, /Site: quoted\.example/);
-    assert.equal((fullContext.match(/https:\/\/t\.co\/quotedCard/g) || []).length, 1);
-    assert.doesNotMatch(fullContext, /profile_images/);
+    const { tweet, ancestors } = fullContext;
+    assert.equal(ancestors.length, 0);
+    assert.equal(tweet.id, '2094209236586967178');
+    assert.equal(tweet.text, 'Main tweet text');
+    assert.equal(tweet.quotedTweet.id, '1890000000000000000');
+    assert.equal(tweet.quotedTweet.author.handle, 'dwarkesh_sp');
+    assert.equal(tweet.quotedTweet.text, 'Quoted tweet content');
+    assert.equal(tweet.linkPreviews.length, 1);
+    const [preview] = tweet.linkPreviews;
+    assert.equal(preview.url, 'https://t.co/xwmrTCDwAz');
+    assert.equal(preview.site, 'mullvad.net');
+    assert.match(preview.title, /^Mullvad VPN was subject to a search warrant/);
+    assert.match(preview.description, /^On April 18 at least six police officers/);
+    assert.ok(preview.imageUrl.startsWith('https://pbs.twimg.com/card_img/'));
+    assert.equal(tweet.quotedTweet.linkPreviews.length, 1);
+    assert.equal(tweet.quotedTweet.linkPreviews[0].url, 'https://t.co/quotedCard');
+    assert.equal(tweet.quotedTweet.linkPreviews[0].site, 'quoted.example');
+    assert.doesNotMatch(JSON.stringify(fullContext), /profile_images/);
+});
+
+test('one timeline scan resolves a cyclic reply chain in oldest-first order', async () => {
+    const context = createContext();
+    const { article } = createTweetFixture();
+    const id = context.getTweetID(article);
+    let scans = 0;
+    context.document.querySelectorAll = () => { scans++; return [article]; };
+    const ids = [id, '2', '3', '4'];
+    ids.forEach((key, i) => context.tweetCache.set(key, {
+        individualTweetText: key,
+        threadContext: { replyToId: ids[(i + 1) % ids.length] }
+    }));
+    const { tweet, ancestors } = await context.getFullContext(article, id, 'unused');
+    assert.equal(scans, 1);
+    assert.equal(tweet.replyTo.id, '2');
+    assert.deepEqual(Array.from(ancestors, item => item.id), ['4', '3', '2']);
+    assert.equal(ancestors[0].replyTo, null);
+    assert.equal(ancestors[2].replyTo.id, '3');
 });

@@ -25,9 +25,7 @@ const VERSION = '3.0.0';
     'use strict';
     console.log(`X/Twitter Tweet De-Sloppification Activated (v${VERSION} - Enhanced)`);
 
-    let menuhtml = GM_getResourceText("MENU_HTML");
-    browserSet('menuHTML', menuhtml);
-    let firstRun = browserGet('firstRun', true);
+    const firstRun = browserGet('firstRun', true);
 
     /**
      * Initializes the observer on the main content area, adds the UI elements,
@@ -50,7 +48,6 @@ const VERSION = '3.0.0';
             }
 
             if (apiKey) {
-                browserSet('openrouter-api-key', apiKey);
                 showStatus(`Loaded ${tweetCache.size} cached ratings. Starting to rate visible tweets...`);
                 fetchAvailableModels();
             }
@@ -74,7 +71,7 @@ const VERSION = '3.0.0';
                 console.log("X/Twitter Tweet De-Sloppification Deactivated.");
             });
         } else {
-            setTimeout(initializeObserver, 1);
+            setTimeout(initializeObserver, 100);
         }
     }
     initializeObserver();
