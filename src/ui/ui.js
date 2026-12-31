@@ -267,14 +267,12 @@ function exportCacheToJson() {
     }
 
     try {
-        const cacheData = tweetCache.cache;
         if (!tweetCache.size) {
             showStatus('Cache is empty. Nothing to export.', 'warning');
             return;
         }
 
-        const jsonString = JSON.stringify(cacheData, null, 2);
-        const blob = new Blob([jsonString], { type: 'application/json;charset=utf-8;' });
+        const blob = new Blob(tweetCache.exportParts(), { type: 'application/json;charset=utf-8' });
 
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
@@ -298,7 +296,7 @@ function exportCacheToJson() {
 function clearTweetRatingsAndRefreshUI() {
     if (isMobileDevice() || confirm('Are you sure you want to clear all cached tweet ratings?')) {
 
-        tweetCache.clear(true);
+        tweetCache.clear();
 
         tweetProcessingState.clearAll();
 
@@ -644,24 +642,10 @@ function refreshHandleList(listElement) {
     });
 }
 
-/**
- * Updates the model selection dropdowns based on availableModels.
- */
-function getModelSlug(model) {
-    return model?.slug || model?.canonical_slug || model?.endpoint?.model_variant_slug || model?.id || model?.name || '';
-}
-
 const MODEL_PROVIDER_FALLBACKS = ['openai', 'anthropic', 'google', 'qwen'];
 
-function getModelProvider(model) {
-    const modelSlug = getModelSlug(model);
-    if (!modelSlug) return '';
-
-    return (modelSlug.split('/')[0] || '').replace(/^~/, '').toLowerCase().trim();
-}
-
 function getAvailableModelProviders() {
-    return [...new Set(availableModels.map(getModelProvider).filter(Boolean))].sort();
+    return [...new Set(availableModels.map(model => model.provider).filter(Boolean))].sort();
 }
 
 function formatProviderName(provider) {
@@ -716,12 +700,12 @@ function refreshModelsUI() {
     const modelFamilyFilterSelect = document.getElementById('model-family-filter');
 
     const listedModels = showFreeModels ? availableModels :
-        availableModels.filter(model => !getModelSlug(model).endsWith(':free'));
+        availableModels.filter(model => !model.value.endsWith(':free'));
 
     syncModelFamilyFilterOptions(modelFamilyFilterSelect);
 
     const familyFilteredModels = modelFamilyFilter
-        ? listedModels.filter(model => getModelProvider(model) === modelFamilyFilter)
+        ? listedModels.filter(model => model.provider === modelFamilyFilter)
         : listedModels;
 
     if (modelSelectContainer) {
@@ -729,7 +713,7 @@ function refreshModelsUI() {
         createCustomSelect(
             modelSelectContainer,
             'model-selector',
-            familyFilteredModels.map(model => ({ value: getModelSlug(model), label: formatModelLabel(model) })),
+            familyFilteredModels,
             selectedModel,
             (newValue) => {
                 selectedModel = newValue;
@@ -742,17 +726,13 @@ function refreshModelsUI() {
     }
 
     if (imageModelSelectContainer) {
-        const visionModels = listedModels.filter(model =>
-            model.input_modalities?.includes('image') ||
-            model.architecture?.input_modalities?.includes('image') ||
-            model.architecture?.modality?.includes('image')
-        );
+        const visionModels = listedModels.filter(model => model.vision);
 
         imageModelSelectContainer.innerHTML = '';
         createCustomSelect(
             imageModelSelectContainer,
             'image-model-selector',
-            visionModels.map(model => ({ value: getModelSlug(model), label: formatModelLabel(model) })),
+            visionModels,
             selectedImageModel,
             (newValue) => {
                 selectedImageModel = newValue;
@@ -765,13 +745,12 @@ function refreshModelsUI() {
     }
 }
 
-/**
- * Formats a model object into a string for display in dropdowns.
- * @param {Object} model - The model object from the API.
- * @returns {string} A formatted label string.
- */
-function formatModelLabel(model) {
-    let label = getModelSlug(model) || 'Unknown Model';
+/** Both selectors share these records. Discard the rest of the API catalog. */
+function modelOption(model) {
+    const value = model.canonical_slug || model.id;
+    const aliases = [value, model.id, model.endpoint?.model_variant_slug, model.name]
+        .filter(id => typeof id === 'string').map(id => id.toLowerCase());
+    const provider = value.split('/', 1)[0].replace(/^~/, '').toLowerCase().trim();
     let pricingInfo = '';
 
     const pricing = model.endpoint?.pricing || model.pricing;
@@ -790,14 +769,9 @@ function formatModelLabel(model) {
         }
     }
 
-    const isVision = model.input_modalities?.includes('image') ||
-        model.architecture?.input_modalities?.includes('image') ||
-        model.architecture?.modality?.includes('image');
-    if (isVision) {
-        label = '🖼️ ' + label;
-    }
-
-    return label + pricingInfo;
+    const vision = modelHasImageInput(model);
+    const label = (vision ? '🖼️ ' : '') + value + pricingInfo;
+    return { value, aliases, provider, vision, label };
 }
 
 /**
@@ -952,6 +926,7 @@ function addHandleToBlacklist(handle) {
         return;
     }
     blacklistedHandles = appSettings.saveHandles([...blacklistedHandles, handle]);
+    updateCacheStatsUI();
     refreshHandleList(document.getElementById('handle-list'));
     showStatus(`Added @${handle} to auto-rate list.`);
 }
@@ -965,6 +940,7 @@ function removeHandleFromBlacklist(handle) {
     if (index > -1) {
         blacklistedHandles.splice(index, 1);
         blacklistedHandles = appSettings.saveHandles(blacklistedHandles);
+        updateCacheStatsUI();
         refreshHandleList(document.getElementById('handle-list'));
         showStatus(`Removed @${handle} from auto-rate list.`);
     } else console.warn(`Attempted to remove non-existent handle: ${handle}`);
@@ -982,8 +958,6 @@ function initialiseUI() {
     refreshSettingsUI();
 
     initializeFloatingCacheStats();
-
-    setInterval(updateCacheStatsUI, 3000);
 
     if (!window.activeStreamingRequests) window.activeStreamingRequests = {};
 }

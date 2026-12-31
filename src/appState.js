@@ -131,7 +131,6 @@ class TweetProcessingState {
         this.processedTweetIds.clear();
         this.retryCounts.clear();
         this.pendingRequestCount = 0;
-        pendingRequests = 0;
     }
 
     resetRetries(tweetId) {
@@ -149,19 +148,14 @@ class TweetProcessingState {
 
     incrementPending() {
         this.pendingRequestCount += 1;
-        pendingRequests = this.pendingRequestCount;
+        updateCacheStatsUI();
         return this.pendingRequestCount;
     }
 
     decrementPending() {
         this.pendingRequestCount = Math.max(0, this.pendingRequestCount - 1);
-        pendingRequests = this.pendingRequestCount;
+        updateCacheStatsUI();
         return this.pendingRequestCount;
-    }
-
-    resetPending() {
-        this.pendingRequestCount = 0;
-        pendingRequests = 0;
     }
 }
 

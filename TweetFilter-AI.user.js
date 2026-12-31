@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TweetFilter AI
 // @namespace    http://tampermonkey.net/
-// @version      3.0.0
+// @version      4.0.0
 // @description  Analyze and discuss tweets with an LLM. Custom AI-Powered analysis for X.com
 // @author       Obsxrver
 // @match        *://twitter.com/*
@@ -180,7 +180,6 @@ class TweetProcessingState {
         this.processedTweetIds.clear();
         this.retryCounts.clear();
         this.pendingRequestCount = 0;
-        pendingRequests = 0;
     }
     resetRetries(tweetId) {
         this.retryCounts.delete(tweetId);
@@ -195,17 +194,13 @@ class TweetProcessingState {
     }
     incrementPending() {
         this.pendingRequestCount += 1;
-        pendingRequests = this.pendingRequestCount;
+        updateCacheStatsUI();
         return this.pendingRequestCount;
     }
     decrementPending() {
         this.pendingRequestCount = Math.max(0, this.pendingRequestCount - 1);
-        pendingRequests = this.pendingRequestCount;
+        updateCacheStatsUI();
         return this.pendingRequestCount;
-    }
-    resetPending() {
-        this.pendingRequestCount = 0;
-        pendingRequests = 0;
     }
 }
 function isFinalTweetStatus(status) {
@@ -224,8 +219,12 @@ function shouldSaveRatingCacheImmediately() {
     return false;
 }
     // ----- helpers/cache.js -----
-/** Updates the cache statistics display in the General tab. */
+let statsFrame;
 function updateCacheStatsUI() {
+    statsFrame ??= requestAnimationFrame(renderCacheStats);
+}
+function renderCacheStats() {
+    statsFrame = null;
     const cachedCountEl = document.getElementById('cached-ratings-count');
     const whitelistedCountEl = document.getElementById('whitelisted-handles-count');
     const cachedCount = tweetCache.size;
@@ -235,7 +234,7 @@ function updateCacheStatsUI() {
     const statsBadge = document.getElementById("tweet-filter-stats-badge");
     if (statsBadge) statsBadge.innerHTML = `
             <span>${cachedCount} rated</span>
-            <span> | ${pendingRequests} pending</span>
+            <span> | ${tweetProcessingState.pendingRequestCount} pending</span>
             ${keepCount > 0 ? `<span style="margin-left: 5px;"> | ${keepCount} kept</span>` : ''}
         `;
 }
@@ -304,6 +303,8 @@ function normalizeTweetCacheEntry(entry, previous = {}) {
 }
 /** Each rating has an independent storage key. Reads return snapshots. */
 class TweetCache {
+    // Only clean in-memory copies are replaceable. Storage has no entry limit.
+    static RESIDENT_LIMIT = 64;
     static SAVE_DELAY = 1500;
     static INDEX_KEY = 'tweetRating.index';
     static ENTRY_PREFIX = 'tweetRating.entry.';
@@ -311,6 +312,7 @@ class TweetCache {
     static OLD_BUCKETS = 16;
     constructor() {
         this.entries = new Map();
+        this.recent = new Set();
         this.dirty = new Set();
         this.persistedIds = new Set();
         this.legacyKeys = new Set();
@@ -341,7 +343,10 @@ class TweetCache {
                     continue;
                 }
                 try {
-                    if (this.restore(id, JSON.parse(browserGet(this.entryKey(id), null)))) {
+                    const entry = JSON.parse(browserGet(this.entryKey(id), null));
+                    if (this.restorable(entry)) {
+                        // Keep just the ID until the timeline or an export needs the data.
+                        this.entries.set(id, null);
                         this.persistedIds.add(id);
                         continue;
                     }
@@ -383,15 +388,42 @@ class TweetCache {
     validId(id) {
         return typeof id === 'string' && id.length > 0 && id.length <= 128 && !/[\uD800-\uDFFF]/u.test(id);
     }
+    restorable(entry) {
+        return entry && typeof entry === 'object' && !Array.isArray(entry) &&
+            !entry.streaming && !['pending', 'streaming', 'processing'].includes(entry.status);
+    }
     restore(id, entry) {
-        if (!this.validId(id) || !entry || typeof entry !== 'object' || Array.isArray(entry)) return false;
-        if (entry.streaming || ['pending', 'streaming', 'processing'].includes(entry.status)) return false;
+        if (!this.validId(id) || !this.restorable(entry)) return false;
         entry.fromStorage = true;
         this.entries.set(id, normalizeTweetCacheEntry(entry));
         return true;
     }
+    // Insertion order gives constant-time eviction. Dirty and active entries
+    // stay pinned until the corresponding successful write.
+    touch(id, entry) {
+        this.recent.delete(id);
+        if (this.dirty.has(id) || !this.restorable(entry)) return;
+        this.recent.add(id);
+        if (this.recent.size > TweetCache.RESIDENT_LIMIT) {
+            const oldest = this.recent.values().next().value;
+            this.recent.delete(oldest);
+            this.entries.set(oldest, null);
+        }
+    }
+    read(id) {
+        let entry = this.entries.get(id);
+        if (entry === null) {
+            try {
+                const stored = JSON.parse(browserGet(this.entryKey(id), null));
+                if (!this.restore(id, stored)) return null;
+                entry = this.entries.get(id);
+            } catch (_) { return null; }
+        }
+        if (entry) this.touch(id, entry);
+        return entry;
+    }
     get(id) {
-        const entry = this.entries.get(String(id));
+        const entry = this.read(String(id));
         if (!entry) return null;
         const snapshot = copyCacheValue(entry);
         return {
@@ -406,7 +438,9 @@ class TweetCache {
         if (!id || !rating || typeof rating !== 'object') return;
         id = String(id);
         if (!this.validId(id)) return;
-        const previous = this.entries.get(id);
+        const previous = this.read(id);
+        // A failed read must never turn a partial update into a replacement.
+        if (previous === null) return;
         let next;
         try {
             next = normalizeTweetCacheEntry(rating, previous);
@@ -414,6 +448,7 @@ class TweetCache {
                 if (next[key] && next[key] !== previous?.[key]) next[key] = copyCacheValue(next[key]);
             }
         } catch (_) { return; }
+        this.recent.delete(id);
         this.entries.set(id, next);
         this.dirty.add(id);
         if ((rating.streaming === false && next.score != null) ||
@@ -422,28 +457,39 @@ class TweetCache {
     }
     // Thread traversal never needs a copy of follow-up messages or attachments.
     getTweetData(id) {
-        const entry = this.entries.get(String(id));
+        const entry = this.read(String(id));
         if (!entry) return null;
         const { authorHandle, individualTweetText, individualMediaUrls, threadContext } = entry;
         return copyCacheValue({ authorHandle, individualTweetText, individualMediaUrls, threadContext,
             tweet: entry.tweet || entry.fullContext?.tweet });
     }
-    scoreOf(id) { return this.entries.get(String(id))?.score ?? null; }
+    scoreOf(id) { return this.read(String(id))?.score ?? null; }
+    isStreaming(id) { return this.entries.get(String(id))?.streaming === true; }
     has(id) { return this.entries.has(String(id)); }
-    hasCompleteRating(id) { return isCompleteCachedRating(this.entries.get(String(id))); }
+    hasCompleteRating(id) { return isCompleteCachedRating(this.read(String(id))); }
     get size() { return this.entries.size; }
     get cache() { return Object.fromEntries(Array.from(this.entries.keys(), id => [id, this.get(id)])); }
-    remove(id) {
-        if (this.entries.delete(id) || this.persistedIds.has(id)) this.dirty.add(id);
+    *exportParts() {
+        let separator = '{';
+        for (const id of this.entries.keys()) {
+            const entry = this.get(id);
+            if (!entry) throw new Error('Unable to read cached tweet ' + id);
+            yield separator + JSON.stringify(id) + ':' + JSON.stringify(entry);
+            separator = ',';
+        }
+        yield separator === '{' ? '{}' : '}';
     }
     delete(id) {
-        this.remove(String(id));
+        id = String(id);
+        this.recent.delete(id);
+        if (this.entries.delete(id) || this.persistedIds.has(id)) this.dirty.add(id);
         this.scheduleSave();
     }
     clear() {
         for (const id of this.entries.keys()) this.dirty.add(id);
         for (const id of this.persistedIds) this.dirty.add(id);
         this.entries.clear();
+        this.recent.clear();
         this.indexDirty = true;
         this.flush();
     }
@@ -466,6 +512,7 @@ class TweetCache {
                 this.indexDirty = true;
             } else if (!entry && this.persistedIds.delete(id)) this.indexDirty = true;
             this.dirty.delete(id);
+            if (entry) this.touch(id, entry);
         }
         if (this.indexDirty && browserSet(TweetCache.INDEX_KEY, JSON.stringify([...this.persistedIds])) !== false) {
             this.indexDirty = false;
@@ -728,7 +775,6 @@ let userDefinedInstructions = instructionsManager.getCurrentInstructions() || DE
 let currentFilterThreshold = appSettings.getInteger('filterThreshold');
 let observedTargetNode = null;
 let lastAPICallTime = 0;
-let pendingRequests = 0;
 const MAX_RETRIES = 5;
 let availableModels = [];
 let selectedModel = appSettings.get('selectedModel');
@@ -783,15 +829,6 @@ const MEDIA_IMG_SELECTOR = '[data-testid="tweetPhoto"] img, [data-testid="videoP
 const MEDIA_VIDEO_SELECTOR = 'video[poster*="pbs.twimg.com"], video';
 const PERMALINK_SELECTOR = 'a[href*="/status/"] time';
 const WEBSITE_CARD_SELECTOR = '[data-testid="card.wrapper"]';
-function getModelIdentifierCandidates(model) {
-  return [
-    model?.slug,
-    model?.id,
-    model?.canonical_slug,
-    model?.endpoint?.model_variant_slug,
-    model?.name
-  ];
-}
 function modelHasImageInput(model) {
   if (!model) {
     return false;
@@ -799,18 +836,17 @@ function modelHasImageInput(model) {
   const modalities = [
     ...(Array.isArray(model.input_modalities) ? model.input_modalities : []),
     ...(Array.isArray(model.architecture?.input_modalities) ? model.architecture.input_modalities : []),
-    ...(typeof model.architecture?.modality === 'string' ? model.architecture.modality.split(/[+,/ ]/) : [])
-  ].map(modality => modality.toLowerCase());
-  return modalities.includes('image');
+    ...(typeof model.architecture?.modality === 'string' ? model.architecture.modality.split('->')[0].split(/[+,/ ]/) : [])
+  ];
+  return modalities.some(value => typeof value === 'string' && value.toLowerCase() === 'image');
 }
 let selectedImageSupport;
 function rememberSelectedModelImageSupport() {
   const support = {};
   for (const modelId of [selectedModel, selectedImageModel]) {
     const normalized = modelId?.toLowerCase();
-    const model = availableModels.find(candidate => getModelIdentifierCandidates(candidate)
-      .some(value => typeof value === 'string' && value.toLowerCase() === normalized));
-    if (model) support[modelId] = modelHasImageInput(model);
+    const model = availableModels.find(candidate => candidate.aliases.includes(normalized));
+    if (model) support[modelId] = model.vision;
     else if (selectedImageSupport?.[modelId] === true) support[modelId] = true;
   }
   selectedImageSupport = support;
@@ -1144,6 +1180,7 @@ function isMobileDevice() {
  * @param {string} message - The message to display.
  * @param {string} [type=\'info\'] - The type of message (info, error, warning, success).
  */
+let statusTimer;
 function showStatus(message, type = 'info') {
     const indicator = document.getElementById('status-indicator');
     if (!indicator) {
@@ -1152,7 +1189,8 @@ function showStatus(message, type = 'info') {
     }
     indicator.textContent = message;
     indicator.className = 'active ' + type;
-    setTimeout(() => { indicator.classList.remove('active', type); }, 3000);
+    clearTimeout(statusTimer);
+    statusTimer = setTimeout(() => { indicator.classList.remove('active', type); }, 3000);
 }
 const MAX_MODEL_IMAGE_PIXELS = 700_000;
 /** Caps image area without upscaling; accepts an uploaded file or a data URL. */
@@ -1311,15 +1349,6 @@ function extractTweetFilterScore(content) {
     }
     const partialScoreMatch = String(content || '').match(/"Score"\s*:\s*"?(-?\d+)"?/i);
     return partialScoreMatch ? Number(partialScoreMatch[1]) : null;
-}
-/**
- * Extracts follow-up questions from the unified JSON response schema.
- *
- * @param {string} content - Raw model response text.
- * @returns {string[]}
- */
-function extractFollowUpQuestions(content) {
-    return parseTweetFilterResponse(content).questions;
 }
 /**
  * Checks whether a parsed tweet-analysis response satisfies the full schema.
@@ -1781,8 +1810,7 @@ class ScoreIndicator {
         this.isFollowUpPending = false;
         this.editingTurnIndex = null;
         this._lastScrollPosition = 0;
-        this._boundMethodHandlers = Object.create(null);
-        this._listenerTeardowns = [];
+        this._listeners = new AbortController();
         try {
             this._createIndicator(tweetArticle);
             ScoreIndicatorRegistry.add(this.tweetId, this);
@@ -1801,13 +1829,12 @@ class ScoreIndicator {
         if (!this._attachIndicatorToMetadataRow(initialTweetArticle)) initialTweetArticle.appendChild(this.indicatorElement);
         if (isMobileDevice()) this.indicatorElement.classList.add('mobile-indicator');
         this._updateIndicatorUI();
-        this._registerDomListener(this.indicatorElement, 'pointerenter', this._getBoundMethodHandler('_handleMouseEnter'));
-        this._registerDomListener(this.indicatorElement, 'pointerleave', this._getBoundMethodHandler('_handleMouseLeave'));
-        this._registerDomListener(this.indicatorElement, 'click', this._getBoundMethodHandler('_handleIndicatorClick'));
+        this._listen(this.indicatorElement, 'pointerenter', this._handleMouseEnter.bind(this));
+        this._listen(this.indicatorElement, 'pointerleave', this._handleMouseLeave.bind(this));
+        this._listen(this.indicatorElement, 'click', this._handleIndicatorClick.bind(this));
     }
     // Most timeline scores are never opened. Render the latest state on first use.
     _createTooltip() {
-        this._boundHandlers = {};
         this.questionTexts = new WeakMap();
         this.filePreviews = new Map();
         this.expandedReasoningTurns = new Set();
@@ -1906,10 +1933,6 @@ class ScoreIndicator {
         this.scoreTextElement.className = 'score-text-from-description';
         this.scoreTextElement.style.display = 'none';
         this.tooltipScrollableContentElement.appendChild(this.scoreTextElement);
-        this.followUpQuestionsTextElement = document.createElement('div');
-        this.followUpQuestionsTextElement.className = 'follow-up-questions-text-from-description';
-        this.followUpQuestionsTextElement.style.display = 'none';
-        this.tooltipScrollableContentElement.appendChild(this.followUpQuestionsTextElement);
         this.conversationContainerElement = document.createElement('div');
         this.conversationContainerElement.className = 'tooltip-conversation-history';
         this.tooltipScrollableContentElement.appendChild(this.conversationContainerElement);
@@ -1923,7 +1946,7 @@ class ScoreIndicator {
         this.customQuestionInput.placeholder = 'Ask your own question...';
         this.customQuestionInput.className = 'tooltip-custom-question-input';
         this.customQuestionInput.rows = 1;
-        this.customQuestionInput.addEventListener('input', function() {
+        this._listen(this.customQuestionInput, 'input', function() {
             if (this.value.trim() === '') {
                 this.style.height = 'auto';
                 this.rows = 1;
@@ -2001,10 +2024,10 @@ class ScoreIndicator {
         this._updateTooltipUI();
         this.autoScrollConversation = true;
         if (this.conversationContainerElement) {
-            this._registerDomListener(
+            this._listen(
                 this.conversationContainerElement,
                 'scroll',
-                this._getBoundMethodHandler('_handleConversationScroll')
+                this._handleConversationScroll.bind(this)
             );
         }
         if (isMobileDevice()) {
@@ -2016,160 +2039,52 @@ class ScoreIndicator {
      * @private
      */
     _initializeMobileInteractionFix() {
-        this._hasFirstInteraction = false;
-        const handleFirstTap = (e) => {
-            if (!this._hasFirstInteraction) {
-                this._hasFirstInteraction = true;
-                const scrollTop = this.tooltipScrollableContentElement?.scrollTop || 0;
-                setTimeout(() => {
-                    if (this.tooltipScrollableContentElement &&
-                        this.tooltipScrollableContentElement.scrollTop !== scrollTop) {
-                        this.tooltipScrollableContentElement.scrollTop = scrollTop;
-                    }
-                }, 0);
-                if (e.target === this.customQuestionInput && e.type === 'touchstart') {
-                    requestAnimationFrame(() => {
-                        if (this.tooltipScrollableContentElement) {
-                            this.tooltipScrollableContentElement.scrollTop = scrollTop;
-                        }
-                    });
-                }
-            }
+        let firstTap = true;
+        let beforeFocus = 0;
+        const restore = top => {
+            if (this.tooltipScrollableContentElement) this.tooltipScrollableContentElement.scrollTop = top;
         };
-        const interactiveElements = [
-            this.customQuestionInput,
-            this.customQuestionButton,
-            this.reasoningToggle,
-            this.metadataToggle,
-            this.pinButton,
-            this.copyButton,
-            this.exportButton,
-            this.tooltipCloseButton,
-            this.refreshButton,
-            this.rateButton,
-            this.scrollButton
-        ].filter(el => el);
-        interactiveElements.forEach(element => {
-            this._registerDomListener(element, 'touchstart', handleFirstTap, { passive: true, capture: true });
-        });
-        if (this.customQuestionInput) {
-            let scrollBeforeFocus = 0;
-            const handleInputTouchStart = () => {
-                scrollBeforeFocus = this.tooltipScrollableContentElement?.scrollTop || 0;
-            };
-            this._registerDomListener(this.customQuestionInput, 'touchstart', handleInputTouchStart, { passive: true });
-            const handleInputFocus = () => {
-                if (scrollBeforeFocus > 0) {
-                    requestAnimationFrame(() => {
-                        if (this.tooltipScrollableContentElement) {
-                            this.tooltipScrollableContentElement.scrollTop = scrollBeforeFocus;
-                        }
-                    });
-                }
-            };
-            this._registerDomListener(this.customQuestionInput, 'focus', handleInputFocus);
-        }
-        if (this.conversationContainerElement) {
-            const handleConversationTouchStart = (e) => {
-                const toggle = e.target.closest('.reasoning-toggle');
-                if (toggle) {
-                    handleFirstTap(e);
-                }
-            };
-            this._registerDomListener(this.conversationContainerElement, 'touchstart', handleConversationTouchStart, { passive: true, capture: true });
-        }
-        if (this.tooltipScrollableContentElement) {
-            let scrollLocked = false;
-            const handleTooltipTouchStart = (e) => {
-                scrollLocked = false;
-                if (!this._hasFirstInteraction) {
-                    const interactiveTarget = e.target.closest('button, textarea, .reasoning-toggle');
-                    if (interactiveTarget) {
-                        scrollLocked = true;
-                        const scrollTop = this.tooltipScrollableContentElement.scrollTop;
-                        requestAnimationFrame(() => {
-                            if (scrollLocked && this.tooltipScrollableContentElement) {
-                                this.tooltipScrollableContentElement.scrollTop = scrollTop;
-                            }
-                        });
-                        setTimeout(() => {
-                            scrollLocked = false;
-                        }, 100);
-                    }
-                }
-            };
-            this._registerDomListener(this.tooltipScrollableContentElement, 'touchstart', handleTooltipTouchStart, { passive: true });
-        }
-    }
-    /**
-     * Returns a memoized instance-bound handler for a class method.
-     * @param {string} methodName
-     * @returns {Function}
-     */
-    _getBoundMethodHandler(methodName) {
-        if (!this._boundMethodHandlers[methodName]) {
-            const method = this[methodName];
-            if (typeof method !== 'function') {
-                throw new Error(`[ScoreIndicator ${this.tweetId}] Missing handler method: ${methodName}`);
-            }
-            this._boundMethodHandlers[methodName] = method.bind(this);
-        }
-        return this._boundMethodHandlers[methodName];
-    }
-    /**
-     * Registers a DOM event listener and tracks teardown for `destroy()`.
-     * @param {EventTarget | null | undefined} target
-     * @param {string} eventName
-     * @param {Function} handler
-     * @param {AddEventListenerOptions|boolean} [options]
-     */
-    _registerDomListener(target, eventName, handler, options) {
-        if (!target || typeof target.addEventListener !== 'function' || typeof handler !== 'function') {
-            return;
-        }
-        target.addEventListener(eventName, handler, options);
-        this._listenerTeardowns.push(() => {
-            if (target && typeof target.removeEventListener === 'function') {
-                target.removeEventListener(eventName, handler, options);
-            }
+        // Capture once on the tooltip, including dynamically rendered controls.
+        this._listen(this.tooltipElement, 'touchstart', event => {
+            const top = this.tooltipScrollableContentElement.scrollTop;
+            if (event.target === this.customQuestionInput) beforeFocus = top;
+            if (!firstTap || !event.target.closest('button, textarea, .reasoning-toggle, .scroll-to-bottom-button')) return;
+            firstTap = false;
+            setTimeout(() => restore(top), 0);
+            requestAnimationFrame(() => restore(top));
+        }, { passive: true, capture: true });
+        this._listen(this.customQuestionInput, 'focus', () => {
+            if (beforeFocus) requestAnimationFrame(() => restore(beforeFocus));
         });
     }
-    /**
-     * Runs and clears all registered listener teardowns.
-     */
-    _removeRegisteredListeners() {
-        for (let i = this._listenerTeardowns.length - 1; i >= 0; i -= 1) {
-            try {
-                this._listenerTeardowns[i]();
-            } catch (error) {
-                console.warn(`[ScoreIndicator ${this.tweetId}] Failed to remove a listener:`, error);
-            }
-        }
-        this._listenerTeardowns = [];
+    _listen(target, event, handler, options) {
+        target.addEventListener(event, handler, { ...options, signal: this._listeners.signal });
     }
     _addTooltipListeners() {
-        this._registerDomListener(this.tooltipElement, 'pointerenter', this._getBoundMethodHandler('_handleTooltipMouseEnter'));
-        this._registerDomListener(this.tooltipElement, 'pointerleave', this._getBoundMethodHandler('_handleTooltipMouseLeave'));
-        this._registerDomListener(this.tooltipScrollableContentElement, 'scroll', this._getBoundMethodHandler('_handleTooltipScroll'));
-        this._registerDomListener(this.pinButton, 'click', this._getBoundMethodHandler('_handlePinClick'));
-        this._registerDomListener(this.copyButton, 'click', this._getBoundMethodHandler('_handleCopyClick'));
-        this._registerDomListener(this.exportButton, 'click', this._getBoundMethodHandler('_handleExportClick'));
-        this._registerDomListener(this.tooltipCloseButton, 'click', this._getBoundMethodHandler('_handleCloseClick'));
-        this._registerDomListener(this.reasoningToggle, 'click', this._getBoundMethodHandler('_handleReasoningToggleClick'));
-        this._registerDomListener(this.scrollButton, 'click', this._getBoundMethodHandler('_handleScrollButtonClick'));
-        this._registerDomListener(this.refreshButton, 'click', this._getBoundMethodHandler('_handleRefreshClick'));
-        this._registerDomListener(this.rateButton, 'click', this._getBoundMethodHandler('_handleRateClick'));
-        this._registerDomListener(this.followUpQuestionsElement, 'click', this._getBoundMethodHandler('_handleFollowUpQuestionClick'));
+        this._listen(this.conversationContainerElement, 'click', this._handleConversationAction.bind(this));
+        this._attachConversationReasoningListeners();
+        this._listen(this.tooltipElement, 'pointerenter', this._handleTooltipMouseEnter.bind(this));
+        this._listen(this.tooltipElement, 'pointerleave', this._handleTooltipMouseLeave.bind(this));
+        this._listen(this.tooltipScrollableContentElement, 'scroll', this._handleTooltipScroll.bind(this));
+        this._listen(this.pinButton, 'click', this._handlePinClick.bind(this));
+        this._listen(this.copyButton, 'click', this._handleCopyClick.bind(this));
+        this._listen(this.exportButton, 'click', this._handleExportClick.bind(this));
+        this._listen(this.tooltipCloseButton, 'click', this._handleCloseClick.bind(this));
+        this._listen(this.reasoningToggle, 'click', this._handleReasoningToggleClick.bind(this));
+        this._listen(this.scrollButton, 'click', this._handleScrollButtonClick.bind(this));
+        this._listen(this.refreshButton, 'click', this._handleRefreshClick.bind(this));
+        this._listen(this.rateButton, 'click', this._handleRateClick.bind(this));
+        this._listen(this.followUpQuestionsElement, 'click', this._handleFollowUpQuestionClick.bind(this));
         if (isMobileDevice() && this.followUpQuestionsElement) {
             let touchStart = null;
-            this._boundHandlers.handleFollowUpTouchStart = (e) => {
+            const handleFollowUpTouchStart = (e) => {
                 const button = e.target.closest('.follow-up-question-button');
                 if (button) {
                     e.preventDefault();
                     touchStart = { button, x: e.touches[0].clientX, y: e.touches[0].clientY };
                 }
             };
-            this._boundHandlers.handleFollowUpTouchEnd = (e) => {
+            const handleFollowUpTouchEnd = (e) => {
                 const button = e.target.closest('.follow-up-question-button');
                 if (button && touchStart?.button === button) {
                     e.preventDefault();
@@ -2187,28 +2102,27 @@ class ScoreIndicator {
                     touchStart = null;
                 }
             };
-            this._registerDomListener(this.followUpQuestionsElement, 'touchstart', this._boundHandlers.handleFollowUpTouchStart, { passive: false });
-            this._registerDomListener(this.followUpQuestionsElement, 'touchend', this._boundHandlers.handleFollowUpTouchEnd, { passive: false });
+            this._listen(this.followUpQuestionsElement, 'touchstart', handleFollowUpTouchStart, { passive: false });
+            this._listen(this.followUpQuestionsElement, 'touchend', handleFollowUpTouchEnd, { passive: false });
         }
-        this._registerDomListener(this.customQuestionButton, 'click', this._getBoundMethodHandler('_handleCustomQuestionClick'));
-        this._boundHandlers.handleKeyDown = (event) => {
+        this._listen(this.customQuestionButton, 'click', this._handleCustomQuestionClick.bind(this));
+        const handleKeyDown = (event) => {
             if (event.key === 'Enter' && !event.shiftKey) {
                 event.preventDefault();
                 this._handleCustomQuestionClick(event);
             }
         };
-        this._registerDomListener(this.customQuestionInput, 'keydown', this._boundHandlers.handleKeyDown);
-        this._boundHandlers.handleQuestionPaste = this._getBoundMethodHandler('_handleQuestionPaste');
-        this._registerDomListener(this.customQuestionInput, 'paste', this._boundHandlers.handleQuestionPaste);
-        this._registerDomListener(this.metadataToggle, 'click', this._getBoundMethodHandler('_handleMetadataToggleClick'));
+        this._listen(this.customQuestionInput, 'keydown', handleKeyDown);
+        this._listen(this.customQuestionInput, 'paste', this._handleQuestionPaste.bind(this));
+        this._listen(this.metadataToggle, 'click', this._handleMetadataToggleClick.bind(this));
         if (this.attachImageButton && this.followUpImageInput) {
-            this._boundHandlers.handleAttachImageClick = (event) => {
+            const handleAttachImageClick = (event) => {
                 event.preventDefault();
                 event.stopPropagation();
                 this.followUpImageInput.click();
             };
-            this._registerDomListener(this.attachImageButton, 'click', this._boundHandlers.handleAttachImageClick);
-            this._registerDomListener(this.followUpImageInput, 'change', this._getBoundMethodHandler('_handleFollowUpImageSelect'));
+            this._listen(this.attachImageButton, 'click', handleAttachImageClick);
+            this._listen(this.followUpImageInput, 'change', this._handleFollowUpImageSelect.bind(this));
         }
     }
     /**
@@ -2306,17 +2220,15 @@ class ScoreIndicator {
     /**
      * Splits a unified JSON response into tooltip display sections.
      * @param {string} fullDescription
-     * @returns {{analysisContent: string, scoreContent: string, questionsContent: string}}
+     * @returns {{analysisContent: string, scoreContent: string}}
      */
     _extractDescriptionSections(fullDescription) {
         const parsedResponse = parseTweetFilterResponse(fullDescription);
-        const streamingResponse = extractStreamingResponse(fullDescription);
         const looksLikeJsonEnvelope = /^\s*(?:```(?:json)?\s*)?\{/i.test(String(fullDescription || ''));
-        const analysisContent = parsedResponse.response || streamingResponse.text ||
+        const analysisContent = parsedResponse.response || extractStreamingResponse(fullDescription).text ||
             ((parsedResponse.isValidJson || looksLikeJsonEnvelope) ? "*Waiting for analysis...*" : fullDescription);
         const scoreContent = parsedResponse.score !== null ? String(parsedResponse.score) : "";
-        const questionsContent = parsedResponse.questions.join('\n');
-        return { analysisContent, scoreContent, questionsContent };
+        return { analysisContent, scoreContent };
     }
     /**
      * Computes metadata panel content and visibility from current metadata.
@@ -2350,17 +2262,11 @@ class ScoreIndicator {
     }
     /** Updates the content and potentially scroll position of the tooltip. */
     _updateTooltipUI() {
-        if (!this.tooltipElement || !this.tooltipScrollableContentElement || !this.descriptionElement || !this.scoreTextElement || !this.followUpQuestionsTextElement || !this.reasoningTextElement || !this.reasoningDropdown || !this.conversationContainerElement || !this.followUpQuestionsElement || !this.metadataElement || !this.metadataDropdown) {
-            return;
-        }
+        if (!this.tooltipElement) return;
         const previousScrollTop = this.tooltipScrollableContentElement.scrollTop;
-        const {
-            analysisContent,
-            scoreContent,
-            questionsContent
-        } = this._extractDescriptionSections(this.description || "");
+        const { analysisContent, scoreContent } = this._extractDescriptionSections(this.description || "");
         let contentChanged = false;
-        const formattedAnalysis = formatTooltipDescription(analysisContent).description;
+        const formattedAnalysis = renderTooltipMarkdown(analysisContent || '*waiting for content...*');
         if (this.descriptionElement.innerHTML !== formattedAnalysis) {
             this.descriptionElement.innerHTML = formattedAnalysis;
             contentChanged = true;
@@ -2379,18 +2285,7 @@ class ScoreIndicator {
                 contentChanged = true;
             }
         }
-        if (questionsContent) {
-            const formattedQuestionsText = questionsContent.replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>');
-            if (this.followUpQuestionsTextElement.innerHTML !== formattedQuestionsText) {
-                this.followUpQuestionsTextElement.innerHTML = formattedQuestionsText;
-            }
-        } else {
-            if (this.followUpQuestionsTextElement.innerHTML !== '') {
-                this.followUpQuestionsTextElement.innerHTML = '';
-            }
-        }
-        this.followUpQuestionsTextElement.style.display = 'none';
-        const formattedReasoning = formatTooltipDescription("", this.reasoning).reasoning;
+        const formattedReasoning = formatReasoning(this.reasoning);
         if (this.reasoningTextElement.innerHTML !== formattedReasoning) {
             this.reasoningTextElement.innerHTML = formattedReasoning;
             contentChanged = true;
@@ -2404,7 +2299,6 @@ class ScoreIndicator {
         if (this.conversationContainerElement.innerHTML !== renderedHistory) {
             this.conversationContainerElement.innerHTML = renderedHistory;
             this.conversationContainerElement.style.display = this.conversationHistory.length > 0 ? 'block' : 'none';
-            this._attachConversationReasoningListeners();
             contentChanged = true;
         }
         let questionsButtonsChanged = false;
@@ -2526,7 +2420,7 @@ class ScoreIndicator {
             }
             let reasoningHtml = '';
             if (turn.reasoning && turn.reasoning.trim() !== '' && turn.answer !== 'pending') {
-                const formattedReasoning = formatTooltipDescription("", turn.reasoning).reasoning;
+                const formattedReasoning = formatReasoning(turn.reasoning);
                 const wasExpanded = this.expandedReasoningTurns.has(index);
                 const expandedClass = wasExpanded ? ' expanded' : '';
                 const arrowChar = wasExpanded ? '▼' : '▶';
@@ -2561,7 +2455,7 @@ class ScoreIndicator {
                 ? `<button type="button" class="conversation-action-button conversation-reroll-button" aria-label="Reroll this AI response" title="Reroll response"${actionsDisabled}>Reroll</button>`
                 : '';
             historyHtml += `
-                <div class="conversation-turn">
+                <div class="conversation-turn" data-turn="${index}">
                     ${questionHtml}
                     ${uploadedImageHtml}
                     ${reasoningHtml}
@@ -2580,14 +2474,7 @@ class ScoreIndicator {
      */
     _attachConversationReasoningListeners() {
         if (!this.conversationContainerElement) return;
-        if (!this._boundHandlers.handleConversationAction) {
-            this._boundHandlers.handleConversationAction = this._getBoundMethodHandler('_handleConversationAction');
-            this._registerDomListener(this.conversationContainerElement, 'click', this._boundHandlers.handleConversationAction);
-        }
-        if (this._boundHandlers.handleConversationReasoningToggle) {
-            return;
-        }
-        this._boundHandlers.handleConversationReasoningToggle = (e) => {
+        this._listen(this.conversationContainerElement, 'click', e => {
             const toggleButton = e.target.closest('.conversation-reasoning .reasoning-toggle');
             if (!toggleButton) return;
             if (e.type === 'click' && !e.isTrusted) {
@@ -2598,8 +2485,7 @@ class ScoreIndicator {
             const arrow = dropdown?.querySelector('.reasoning-arrow');
             if (!dropdown || !content || !arrow) return;
             const scrollTop = this.tooltipScrollableContentElement?.scrollTop || 0;
-            const turnIndex = Array.from(this.conversationContainerElement.querySelectorAll('.conversation-turn'))
-                .indexOf(dropdown.closest('.conversation-turn'));
+            const turnIndex = Number(dropdown.closest('.conversation-turn').dataset.turn);
             const isExpanded = !this.expandedReasoningTurns.has(turnIndex);
             if (isExpanded) this.expandedReasoningTurns.add(turnIndex);
             else this.expandedReasoningTurns.delete(turnIndex);
@@ -2615,8 +2501,7 @@ class ScoreIndicator {
                     }
                 });
             }
-        };
-        this._registerDomListener(this.conversationContainerElement, 'click', this._boundHandlers.handleConversationReasoningToggle);
+        });
     }
     /** Handles edit, save, cancel, and reroll actions for prior turns. */
     _handleConversationAction(event) {
@@ -2625,7 +2510,7 @@ class ScoreIndicator {
         event.preventDefault();
         event.stopPropagation();
         if (this.isFollowUpPending) return;
-        const turnIndex = Array.from(this.conversationContainerElement.querySelectorAll('.conversation-turn')).indexOf(actionButton.closest('.conversation-turn'));
+        const turnIndex = Number(actionButton.closest('.conversation-turn').dataset.turn);
         if (!Number.isInteger(turnIndex) || !this.conversationHistory[turnIndex]) return;
         if (actionButton.classList.contains('conversation-edit-button')) {
             this.editingTurnIndex = turnIndex;
@@ -2679,10 +2564,10 @@ class ScoreIndicator {
         let turnIndex = 0;
         for (let messageIndex = hasInitialRating ? 3 : 1; messageIndex < this.qaConversationHistory.length; messageIndex += 1) {
             if (this.qaConversationHistory[messageIndex]?.role !== 'user') continue;
-            const assistantIndex = this.qaConversationHistory.findIndex((message, index) =>
-                index > messageIndex && message.role === 'assistant'
-            );
-            if (assistantIndex === -1 || !this.conversationHistory[turnIndex]) break;
+            let assistantIndex = messageIndex + 1;
+            while (assistantIndex < this.qaConversationHistory.length &&
+                this.qaConversationHistory[assistantIndex].role !== 'assistant') assistantIndex++;
+            if (assistantIndex === this.qaConversationHistory.length || !this.conversationHistory[turnIndex]) break;
             this.conversationHistory[turnIndex].qaUserIndex = messageIndex;
             this.conversationHistory[turnIndex].qaAssistantIndex = assistantIndex;
             turnIndex += 1;
@@ -2728,9 +2613,7 @@ class ScoreIndicator {
         const userApiMessage = isReroll
             ? this._cloneConversationMessage(originalUserMessage)
             : this._replaceQuestionInApiMessage(originalUserMessage, questionText);
-        const historyPrefix = this.qaConversationHistory
-            .slice(0, userMessageIndex)
-            .map(message => this._cloneConversationMessage(message));
+        const historyPrefix = this.qaConversationHistory.slice(0, userMessageIndex);
         this.qaConversationHistory = historyPrefix;
         this.conversationHistory = this.conversationHistory.slice(0, turnIndex);
         this.conversationHistory.push({
@@ -3427,13 +3310,12 @@ class ScoreIndicator {
      */
     _renderStreamingAnswer(streamingText, reasoningText = '') {
         if (!this.conversationContainerElement) return;
-        const conversationTurns = this.conversationContainerElement.querySelectorAll('.conversation-turn');
-        const lastTurnElement = conversationTurns.length > 0 ? conversationTurns[conversationTurns.length - 1] : null;
+        const lastTurnElement = this.conversationContainerElement.lastElementChild;
         if (!lastTurnElement) {
             console.warn(`[ScoreIndicator ${this.tweetId}] Could not find last conversation turn to render streaming answer.`);
             return;
         }
-        const lastHistoryEntry = this.conversationHistory.length > 0 ? this.conversationHistory[this.conversationHistory.length -1] : null;
+        const lastHistoryEntry = this.conversationHistory.at(-1);
         if (!(lastHistoryEntry && lastHistoryEntry.answer === 'pending')) {
             console.warn(`[ScoreIndicator ${this.tweetId}] Attempted to render streaming answer, but last history entry is not pending.`);
             return;
@@ -3586,43 +3468,22 @@ class ScoreIndicator {
     /** Removes the indicator, tooltip, and listeners from the DOM and registry. */
     destroy() {
         this._cancelScheduledHide();
-        if (window.activeStreamingRequests && window.activeStreamingRequests[this.tweetId]) {
-            console.log(`Cleaning up active streaming request for tweet ${this.tweetId}`);
-            window.activeStreamingRequests[this.tweetId].abort();
-            delete window.activeStreamingRequests[this.tweetId];
-        }
-        this._removeRegisteredListeners();
+        const requests = window.activeStreamingRequests;
+        requests?.[this.tweetId]?.abort();
+        requests?.[`followup-${this.tweetId}`]?.abort();
+        if (this.tweetId && tweetCache.isStreaming(this.tweetId)) tweetCache.delete(this.tweetId);
+        this._listeners?.abort();
         this.indicatorElement?.remove();
         this.tooltipElement?.remove();
         ScoreIndicatorRegistry.remove(this.tweetId);
         this.filePreviews?.clear();
-        this.tweetArticle = null;
-        this.indicatorElement = null;
-        this.tooltipElement = null;
-        this.pinButton = null;
-        this.copyButton = null;
-        this.exportButton = null;
-        this.exportInstructionsElement = null;
-        this.tooltipCloseButton = null;
-        this.reasoningToggle = null;
-        this.scrollButton = null;
-        this.conversationContainerElement = null;
-        this.followUpQuestionsElement = null;
-        this.customQuestionContainer = null;
-        this.customQuestionInput = null;
-        this.customQuestionButton = null;
-        this.followUpImageContainer = null;
-        this.followUpImageInput = null;
         this.uploadedImageDataUrls = [];
-        this.refreshButton = null;
-        this.rateButton = null;
-        this.metadataDropdown = null;
-        this.metadataToggle = null;
-        this.metadataArrow = null;
-        this.metadataContent = null;
-        this.tooltipScrollableContentElement = null;
-        this._boundMethodHandlers = Object.create(null);
-        this._listenerTeardowns = [];
+        // A pending async operation may still hold this manager. Release the
+        // whole detached tooltip tree, including controls added in the future.
+        for (const key of Object.keys(this)) {
+            if (this[key]?.nodeType) this[key] = null;
+        }
+        this.indicatorElement = this.tooltipElement = this.tweetArticle = null;
     }
     /** Ensures the indicator element is attached to the correct current article element. */
     ensureIndicatorAttached() {
@@ -3694,75 +3555,10 @@ class ScoreIndicator {
         const parsedResponse = parseTweetFilterResponse(assistantResponseContent);
         const answerText = parsedResponse.response || assistantResponseContent;
         this.questions = parsedResponse.questions;
-        if (this.conversationHistory.length > 0) {
-            const lastTurn = this.conversationHistory[this.conversationHistory.length - 1];
-            if (lastTurn.answer === 'pending') {
-                lastTurn.answer = answerText;
-            }
-        }
+        const lastTurn = this.conversationHistory.at(-1);
+        if (lastTurn?.answer === 'pending') lastTurn.answer = answerText;
         this._syncConversationHistoryApiIndices();
-        this._convertStreamingToDropdown();
-        this._updateTooltipUI();
-    }
-    /**
-     * Converts the streaming reasoning container to a proper reasoning dropdown after streaming completes.
-     * @private
-     */
-    _convertStreamingToDropdown() {
-        if (!this.conversationContainerElement) return;
-        const conversationTurns = this.conversationContainerElement.querySelectorAll('.conversation-turn');
-        const lastTurnElement = conversationTurns.length > 0 ? conversationTurns[conversationTurns.length - 1] : null;
-        if (!lastTurnElement) return;
-        const streamingContainer = lastTurnElement.querySelector('.streaming-reasoning-container');
-        if (streamingContainer) {
-            streamingContainer.remove();
-        }
-        const lastHistoryEntry = this.conversationHistory.length > 0 ? this.conversationHistory[this.conversationHistory.length - 1] : null;
-        if (!lastHistoryEntry || !lastHistoryEntry.reasoning || lastHistoryEntry.reasoning.trim() === '') {
-            return;
-        }
-        let reasoningDropdown = lastTurnElement.querySelector('.reasoning-dropdown');
-        if (!reasoningDropdown) {
-            reasoningDropdown = document.createElement('div');
-            reasoningDropdown.className = 'reasoning-dropdown conversation-reasoning';
-            const reasoningToggle = document.createElement('div');
-            reasoningToggle.className = 'reasoning-toggle';
-            const reasoningArrow = document.createElement('span');
-            reasoningArrow.className = 'reasoning-arrow';
-            reasoningArrow.textContent = '▶';
-            reasoningToggle.appendChild(reasoningArrow);
-            reasoningToggle.appendChild(document.createTextNode(' Show Reasoning Trace'));
-            const reasoningContent = document.createElement('div');
-            reasoningContent.className = 'reasoning-content';
-            const reasoningTextElement = document.createElement('div');
-            reasoningTextElement.className = 'reasoning-text';
-            reasoningContent.appendChild(reasoningTextElement);
-            reasoningDropdown.appendChild(reasoningToggle);
-            reasoningDropdown.appendChild(reasoningContent);
-            const answerRow = lastTurnElement.querySelector('.conversation-answer-row');
-            if (answerRow && answerRow.parentElement === lastTurnElement) {
-                lastTurnElement.insertBefore(reasoningDropdown, answerRow);
-            } else {
-                lastTurnElement.appendChild(reasoningDropdown);
-            }
-            reasoningToggle.addEventListener('click', (e) => {
-                e.stopPropagation();
-                const dropdown = e.target.closest('.reasoning-dropdown');
-                const content = dropdown?.querySelector('.reasoning-content');
-                const arrow = dropdown?.querySelector('.reasoning-arrow');
-                if (!dropdown || !content || !arrow) return;
-                const isExpanded = dropdown.classList.toggle('expanded');
-                arrow.textContent = isExpanded ? '▼' : '▶';
-                content.style.maxHeight = isExpanded ? '200px' : '0';
-                content.style.padding = isExpanded ? '8px' : '0 8px';
-            });
-        }
-        const reasoningTextElement = reasoningDropdown.querySelector('.reasoning-text');
-        if (reasoningTextElement) {
-            const formattedReasoning = formatTooltipDescription("", lastHistoryEntry.reasoning).reasoning;
-            reasoningTextElement.innerHTML = formattedReasoning;
-        }
-        reasoningDropdown.style.display = 'block';
+        // finalizeFollowUpInteraction renders the completed turn and controls together.
     }
     /**
      * Rehydrates the ScoreIndicator instance from cached data.
@@ -3852,10 +3648,8 @@ class ScoreIndicator {
     _handleRefreshClick(e) {
         e && e.stopPropagation();
         if (!this.tweetId) return;
-        if (window.activeStreamingRequests && window.activeStreamingRequests[this.tweetId]) {
-            window.activeStreamingRequests[this.tweetId].abort();
-            delete window.activeStreamingRequests[this.tweetId];
-        }
+        window.activeStreamingRequests?.[this.tweetId]?.abort();
+        window.activeStreamingRequests?.[`followup-${this.tweetId}`]?.abort();
         if (tweetCache.has(this.tweetId)) {
             tweetCache.delete(this.tweetId);
         }
@@ -3972,15 +3766,8 @@ const ScoreIndicatorRegistry = {
         this.managers.clear();
     }
 };
-function formatTooltipDescription(description = "", reasoning = "") {
-    const descriptionText = description || '*waiting for content...*';
-    const reasoningText = reasoning && reasoning.trim()
-        ? reasoning.replace(/\\n/g, '\n')
-        : '';
-    return {
-        description: renderTooltipMarkdown(descriptionText),
-        reasoning: reasoningText ? renderTooltipMarkdown(reasoningText) : ''
-    };
+function formatReasoning(text) {
+    return text?.trim() ? renderTooltipMarkdown(text.replace(/\\n/g, '\n')) : '';
 }
     // ----- ui/ui.js -----
 /**
@@ -4209,13 +3996,11 @@ function exportCacheToJson() {
         return;
     }
     try {
-        const cacheData = tweetCache.cache;
         if (!tweetCache.size) {
             showStatus('Cache is empty. Nothing to export.', 'warning');
             return;
         }
-        const jsonString = JSON.stringify(cacheData, null, 2);
-        const blob = new Blob([jsonString], { type: 'application/json;charset=utf-8;' });
+        const blob = new Blob(tweetCache.exportParts(), { type: 'application/json;charset=utf-8' });
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.setAttribute('href', url);
@@ -4235,7 +4020,7 @@ function exportCacheToJson() {
 /** Clears tweet ratings and updates the relevant UI parts. */
 function clearTweetRatingsAndRefreshUI() {
     if (isMobileDevice() || confirm('Are you sure you want to clear all cached tweet ratings?')) {
-        tweetCache.clear(true);
+        tweetCache.clear();
         tweetProcessingState.clearAll();
         threadRelationships = {};
         pendingThreadTweets.clear();
@@ -4523,20 +4308,9 @@ function refreshHandleList(listElement) {
         listElement.appendChild(item);
     });
 }
-/**
- * Updates the model selection dropdowns based on availableModels.
- */
-function getModelSlug(model) {
-    return model?.slug || model?.canonical_slug || model?.endpoint?.model_variant_slug || model?.id || model?.name || '';
-}
 const MODEL_PROVIDER_FALLBACKS = ['openai', 'anthropic', 'google', 'qwen'];
-function getModelProvider(model) {
-    const modelSlug = getModelSlug(model);
-    if (!modelSlug) return '';
-    return (modelSlug.split('/')[0] || '').replace(/^~/, '').toLowerCase().trim();
-}
 function getAvailableModelProviders() {
-    return [...new Set(availableModels.map(getModelProvider).filter(Boolean))].sort();
+    return [...new Set(availableModels.map(model => model.provider).filter(Boolean))].sort();
 }
 function formatProviderName(provider) {
     return provider
@@ -4580,17 +4354,17 @@ function refreshModelsUI() {
     const imageModelSelectContainer = document.getElementById('image-model-select-container');
     const modelFamilyFilterSelect = document.getElementById('model-family-filter');
     const listedModels = showFreeModels ? availableModels :
-        availableModels.filter(model => !getModelSlug(model).endsWith(':free'));
+        availableModels.filter(model => !model.value.endsWith(':free'));
     syncModelFamilyFilterOptions(modelFamilyFilterSelect);
     const familyFilteredModels = modelFamilyFilter
-        ? listedModels.filter(model => getModelProvider(model) === modelFamilyFilter)
+        ? listedModels.filter(model => model.provider === modelFamilyFilter)
         : listedModels;
     if (modelSelectContainer) {
         modelSelectContainer.innerHTML = '';
         createCustomSelect(
             modelSelectContainer,
             'model-selector',
-            familyFilteredModels.map(model => ({ value: getModelSlug(model), label: formatModelLabel(model) })),
+            familyFilteredModels,
             selectedModel,
             (newValue) => {
                 selectedModel = newValue;
@@ -4602,16 +4376,12 @@ function refreshModelsUI() {
         );
     }
     if (imageModelSelectContainer) {
-        const visionModels = listedModels.filter(model =>
-            model.input_modalities?.includes('image') ||
-            model.architecture?.input_modalities?.includes('image') ||
-            model.architecture?.modality?.includes('image')
-        );
+        const visionModels = listedModels.filter(model => model.vision);
         imageModelSelectContainer.innerHTML = '';
         createCustomSelect(
             imageModelSelectContainer,
             'image-model-selector',
-            visionModels.map(model => ({ value: getModelSlug(model), label: formatModelLabel(model) })),
+            visionModels,
             selectedImageModel,
             (newValue) => {
                 selectedImageModel = newValue;
@@ -4623,13 +4393,12 @@ function refreshModelsUI() {
         );
     }
 }
-/**
- * Formats a model object into a string for display in dropdowns.
- * @param {Object} model - The model object from the API.
- * @returns {string} A formatted label string.
- */
-function formatModelLabel(model) {
-    let label = getModelSlug(model) || 'Unknown Model';
+/** Both selectors share these records. Discard the rest of the API catalog. */
+function modelOption(model) {
+    const value = model.canonical_slug || model.id;
+    const aliases = [value, model.id, model.endpoint?.model_variant_slug, model.name]
+        .filter(id => typeof id === 'string').map(id => id.toLowerCase());
+    const provider = value.split('/', 1)[0].replace(/^~/, '').toLowerCase().trim();
     let pricingInfo = '';
     const pricing = model.endpoint?.pricing || model.pricing;
     if (pricing) {
@@ -4644,13 +4413,9 @@ function formatModelLabel(model) {
             pricingInfo += ` - $${(completionPrice * 1e6).toFixed(4)}/mil. tok.-out`;
         }
     }
-    const isVision = model.input_modalities?.includes('image') ||
-        model.architecture?.input_modalities?.includes('image') ||
-        model.architecture?.modality?.includes('image');
-    if (isVision) {
-        label = '🖼️ ' + label;
-    }
-    return label + pricingInfo;
+    const vision = modelHasImageInput(model);
+    const label = (vision ? '🖼️ ' : '') + value + pricingInfo;
+    return { value, aliases, provider, vision, label };
 }
 /**
  * Creates a custom select dropdown with search functionality.
@@ -4789,6 +4554,7 @@ function addHandleToBlacklist(handle) {
         return;
     }
     blacklistedHandles = appSettings.saveHandles([...blacklistedHandles, handle]);
+    updateCacheStatsUI();
     refreshHandleList(document.getElementById('handle-list'));
     showStatus(`Added @${handle} to auto-rate list.`);
 }
@@ -4801,6 +4567,7 @@ function removeHandleFromBlacklist(handle) {
     if (index > -1) {
         blacklistedHandles.splice(index, 1);
         blacklistedHandles = appSettings.saveHandles(blacklistedHandles);
+        updateCacheStatsUI();
         refreshHandleList(document.getElementById('handle-list'));
         showStatus(`Removed @${handle} from auto-rate list.`);
     } else console.warn(`Attempted to remove non-existent handle: ${handle}`);
@@ -4814,7 +4581,6 @@ function initialiseUI() {
     initializeEventListeners(uiContainer);
     refreshSettingsUI();
     initializeFloatingCacheStats();
-    setInterval(updateCacheStatsUI, 3000);
     if (!window.activeStreamingRequests) window.activeStreamingRequests = {};
 }
 /**
@@ -4932,7 +4698,7 @@ async function delayedProcessTweet(tweetArticle, tweetId, authorHandle, saveCach
             } else {
                 const media = collectRatingImageUrls([], context);
                 const rating = await rateTweetWithOpenRouter(context, tweetId, apiKey, media, 3, tweetArticle, authorHandle, saveCacheImmediately);
-                if (ScoreIndicatorRegistry.get(tweetId) !== indicator) return;
+                if (!rating || ScoreIndicatorRegistry.get(tweetId) !== indicator) return;
                 success = !rating.error;
                 indicator.update({
                     status: rating.error ? TweetRatingStatus.ERROR : rating.cached ? TweetRatingStatus.CACHED : TweetRatingStatus.RATED,
@@ -4946,7 +4712,7 @@ async function delayedProcessTweet(tweetArticle, tweetId, authorHandle, saveCach
         console.error(`Error processing tweet ${tweetId}:`, error);
         const description = 'Error during processing: ' + error.message;
         indicator.update({ status: TweetRatingStatus.ERROR, score: 5, description, questions: [] });
-        if (tweetCache.get(tweetId)?.streaming) tweetCache.delete(tweetId);
+        if (tweetCache.isStreaming(tweetId)) tweetCache.delete(tweetId);
     }
     if (success) tweetProcessingState.resetRetries(tweetId);
     else tweetProcessingState.clear(tweetId);
@@ -5157,7 +4923,11 @@ async function getFullContext(tweetArticle, tweetId, apiKey) {
 function applyFilteringToAll() {
     if (!observedTargetNode) return;
     const tweets = observedTargetNode.querySelectorAll(TWEET_ARTICLE_SELECTOR);
-    tweets.forEach(tweet => filterSingleTweet(tweet));
+    for (const article of tweets) {
+        const cell = article.closest('[data-testid="cellInnerDiv"]');
+        const captured = cellTweets.get(cell);
+        filterSingleTweet(article, captured?.id === getTweetID(article) ? captured : null);
+    }
 }
 async function handleThreads() {
     const conversation = document.querySelector('div[aria-label^="Timeline: Conversation"]');
@@ -5361,18 +5131,22 @@ function getCompletionStreaming(request, apiKey, onChunk, onComplete, onError, t
     let responseObj = null;
     let streamComplete = false;
     let streamTimeout = null;
-    let usingReadableStream = false;
+    let reader, loadTimer, handle;
     let fallbackResponseSnapshot = "";
-    const removeActiveRequest = () => {
-        if (tweetId && window.activeStreamingRequests) {
+    // A transport may deliver several terminal events, including after abort.
+    const finish = () => {
+        if (streamComplete) return false;
+        streamComplete = true;
+        clearTimeout(streamTimeout);
+        clearTimeout(loadTimer);
+        if (tweetId && window.activeStreamingRequests?.[tweetId] === handle && handle) {
             delete window.activeStreamingRequests[tweetId];
         }
+        reader?.cancel?.()?.catch(() => {});
+        return true;
     };
     const completeStream = (extra = {}) => {
-        if (streamComplete) return;
-        streamComplete = true;
-        if (streamTimeout) clearTimeout(streamTimeout);
-        removeActiveRequest();
+        if (!finish()) return;
         try {
             onComplete({
                 content: content,
@@ -5389,16 +5163,8 @@ function getCompletionStreaming(request, apiKey, onChunk, onComplete, onError, t
             });
         }
     };
-    const failStream = (message) => {
-        if (streamComplete) return;
-        streamComplete = true;
-        if (streamTimeout) clearTimeout(streamTimeout);
-        removeActiveRequest();
-        onError({
-            error: true,
-            message: message,
-            data: null
-        });
+    const failStream = message => {
+        if (finish()) onError({ error: true, message, data: null });
     };
     const resetStreamTimeout = () => {
         if (streamTimeout) clearTimeout(streamTimeout);
@@ -5408,7 +5174,7 @@ function getCompletionStreaming(request, apiKey, onChunk, onComplete, onError, t
         }, 30000);
     };
     const handleSseData = (data) => {
-        if (data.trim() === "[DONE]") {
+        if (streamComplete || data.trim() === "[DONE]") {
             return true;
         }
         try {
@@ -5419,7 +5185,7 @@ function getCompletionStreaming(request, apiKey, onChunk, onComplete, onError, t
                 const reasoningDelta = parsed.choices[0].delta?.reasoning || "";
                 content += delta;
                 reasoning += reasoningDelta;
-                onChunk({
+                if (delta || reasoningDelta) onChunk({
                     chunk: delta,
                     reasoningChunk: reasoningDelta,
                     content: content,
@@ -5502,14 +5268,13 @@ function getCompletionStreaming(request, apiKey, onChunk, onComplete, onError, t
         timeout: timeout,
         responseType: "stream",
         onloadstart: function(response) {
+            if (streamComplete) return;
             if (!response?.response || typeof response.response.getReader !== "function") {
                 console.warn("ReadableStream is unavailable; waiting for the buffered response fallback.");
                 return;
             }
-            let reader;
             try {
                 reader = response.response.getReader();
-                usingReadableStream = true;
             } catch (error) {
                 console.warn("Could not open ReadableStream; waiting for the buffered response fallback.", error);
                 return;
@@ -5517,46 +5282,29 @@ function getCompletionStreaming(request, apiKey, onChunk, onComplete, onError, t
             const decoder = new TextDecoder();
             resetStreamTimeout();
             const processStream = async () => {
-                try {
-                    let isDone = false;
-                    while (!isDone && !streamComplete) {
-                        const { done, value } = await reader.read();
-                        if (done) {
-                            isDone = true;
-                            break;
-                        }
-                        const chunk = decoder.decode(value, { stream: true });
-                        if (ingestTransportText(chunk)) isDone = true;
+                while (!streamComplete) {
+                    const { done, value } = await reader.read();
+                    if (streamComplete) return;
+                    if (done) {
+                        ingestTransportText(decoder.decode());
+                        sseParser.flush();
+                        break;
                     }
-                    const finalDecodedText = decoder.decode();
-                    if (finalDecodedText) ingestTransportText(finalDecodedText);
-                    sseParser.flush();
-                    completeStream();
-                } catch (error) {
-                    console.error("Stream processing error:", error);
-                    failStream(`Stream processing error: ${error.toString()}`);
+                    if (ingestTransportText(decoder.decode(value, { stream: true }))) break;
                 }
+                completeStream();
             };
-            processStream().catch(error => {
-                console.error("Unhandled stream error:", error);
-                failStream(`Unhandled stream error: ${error.toString()}`);
-            });
+            processStream().catch(error => failStream(`Stream processing error: ${error}`));
         },
-        onprogress: function(response) {
-            if (!usingReadableStream && !streamComplete) {
-                const receivedDoneEvent = ingestFallbackResponse(response);
-                if (receivedDoneEvent) {
-                    sseParser.flush();
-                    completeStream();
-                }
-            }
+        onprogress(response) {
+            if (!reader && !streamComplete && ingestFallbackResponse(response)) completeStream();
         },
         onload: async function(response) {
             if (streamComplete) return;
-            if (usingReadableStream) {
+            if (reader) {
                 // Some mobile engines fire load but never resolve the reader's
                 // final read. Give queued reads a turn, then finish exactly once.
-                setTimeout(() => {
+                loadTimer = setTimeout(() => {
                     if (!streamComplete) {
                         sseParser.flush();
                         completeStream({ completedByLoadFallback: true });
@@ -5582,24 +5330,17 @@ function getCompletionStreaming(request, apiKey, onChunk, onComplete, onError, t
             failStream(`Request timed out after ${timeout}ms`);
         }
     });
-    const streamingRequestObj = {
-        abort: function() {
-            streamComplete = true;
-            if (streamTimeout) clearTimeout(streamTimeout);
-            tweetProcessingState.decrementPending();
-            try {
-                reqObj.abort();
-            } catch (e) {
-                console.error("Error aborting request:", e);
-            }
-            removeActiveRequest();
-            if (tweetId && tweetCache.get(tweetId)?.streaming) tweetCache.delete(tweetId);
+    handle = {
+        abort() {
+            if (!finish()) return;
+            try { reqObj.abort(); } catch (error) { console.warn('Stream abort failed', error); }
+            onError({ aborted: true, message: 'Request cancelled' });
         }
     };
-    if (tweetId && window.activeStreamingRequests) {
-        window.activeStreamingRequests[tweetId] = streamingRequestObj;
+    if (!streamComplete && tweetId && window.activeStreamingRequests) {
+        window.activeStreamingRequests[tweetId] = handle;
     }
-    return streamingRequestObj;
+    return handle;
 }
 let isOnlineListenerAttached = false;
 /**
@@ -5631,12 +5372,9 @@ function fetchAvailableModels() {
             try {
                 const data = JSON.parse(response.responseText);
                 if (Array.isArray(data.data)) {
-                    let filteredModels = data.data.filter(model => model && (model.id || model.canonical_slug));
-                    filteredModels.forEach(model => {
-                        model.slug = model.canonical_slug || model.id;
-                    });
-                    filteredModels.sort((a, b) => (Number(b.created) || 0) - (Number(a.created) || 0));
-                    availableModels = filteredModels;
+                    availableModels = data.data.filter(model => model?.id || model?.canonical_slug)
+                        .sort((a, b) => (Number(b.created) || 0) - (Number(a.created) || 0))
+                        .map(modelOption);
                     rememberSelectedModelImageSupport();
                     refreshModelsUI();
                     showStatus('Models updated!');
@@ -5877,32 +5615,21 @@ async function getImageDescriptions(urls, apiKey) {
     return descriptions;
 }
     // ----- api/api.js -----
-/**
- * Formats description text for the tooltip.
- * Copy of the function from ui.js to ensure it's available for streaming.
- */
 const safetySettings = [
-    {
-        category: "HARM_CATEGORY_HARASSMENT",
-        threshold: "BLOCK_NONE",
-    },
-    {
-        category: "HARM_CATEGORY_HATE_SPEECH",
-        threshold: "BLOCK_NONE",
-    },
-    {
-        category: "HARM_CATEGORY_SEXUALLY_EXPLICIT",
-        threshold: "BLOCK_NONE",
-    },
-    {
-        category: "HARM_CATEGORY_DANGEROUS_CONTENT",
-        threshold: "BLOCK_NONE",
-    },
-    {
-        category: "HARM_CATEGORY_CIVIC_INTEGRITY",
-        threshold: "BLOCK_NONE",
-    },
-];
+    'HARASSMENT', 'HATE_SPEECH', 'SEXUALLY_EXPLICIT', 'DANGEROUS_CONTENT', 'CIVIC_INTEGRITY'
+].map(name => ({ category: 'HARM_CATEGORY_' + name, threshold: 'BLOCK_NONE' }));
+function buildChatRequest(messages) {
+    const request = {
+        model: selectedModel, messages, temperature: modelTemperature,
+        top_p: modelTopP, max_tokens: maxTokens
+    };
+    const effort = browserGet('reasoningEffort', 'none');
+    if (effort !== 'none') request.reasoning = { effort };
+    if (appSettings.getBoolean('enableWebSearch')) request.tools = [{ type: 'openrouter:web_search' }];
+    if (selectedModel.includes('gemini')) request.config = { safetySettings };
+    if (providerSort) request.provider = { sort: providerSort, allow_fallbacks: true };
+    return request;
+}
 /**
  * Extracts display-ready metadata from an OpenRouter completion response object.
  * @param {object|null} responseData
@@ -5932,12 +5659,24 @@ function extractCompletionMetadata(responseData) {
 }
 /** Media comes from parsed content, in ancestor/target/quote order. */
 function collectRatingImageUrls(mediaUrls = [], context = null) {
-    const tweets = context?.tweet ? [...(context.ancestors || []), context.tweet] : [];
-    const urls = tweets.flatMap(tweet => [tweet, tweet.quotedTweet].filter(Boolean)
-        .flatMap(item => [...(item.media || []).map(media => media.url),
-            ...(item.linkPreviews || []).map(preview => preview.imageUrl)]));
-    return [...new Set([...urls, ...mediaUrls].filter(url => typeof url === 'string' &&
-        /^(https?:\/\/|data:image\/|data:application\/pdf)/.test(url)))];
+    const urls = new Set();
+    const add = url => {
+        if (typeof url === 'string' && /^(https?:\/\/|data:image\/|data:application\/pdf)/.test(url)) urls.add(url);
+    };
+    const collect = tweet => {
+        for (const media of tweet.media || []) add(media.url);
+        for (const preview of tweet.linkPreviews || []) add(preview.imageUrl);
+    };
+    const visit = tweet => {
+        collect(tweet);
+        if (tweet.quotedTweet) collect(tweet.quotedTweet);
+    };
+    if (context?.tweet) {
+        context.ancestors?.forEach(visit);
+        visit(context.tweet);
+    }
+    mediaUrls.forEach(add);
+    return [...urls];
 }
 function appendRatingMediaContent(content, mediaUrls) {
     mediaUrls.forEach(url => {
@@ -5972,10 +5711,6 @@ function appendRatingMediaContent(content, mediaUrls) {
  * @returns {Promise<{score: number, content: string, error: boolean, cached?: boolean, data?: any, questions?: string[]}>} The rating result
  */
 async function rateTweetWithOpenRouter(tweetContext, tweetId, apiKey, mediaUrls, maxRetries = 3, tweetArticle = null, authorHandle="", saveCacheImmediately = true) {
-    const cleanupRequest = () => {
-        tweetProcessingState.decrementPending();
-        showStatus(`Rating tweet... (${pendingRequests} pending)`);
-    };
     const indicatorInstance = ScoreIndicatorRegistry.get(tweetId, tweetArticle);
     if (!indicatorInstance) {
         console.error(`[API rateTweetWithOpenRouter] Could not get/create ScoreIndicator for ${tweetId}.`);
@@ -6018,229 +5753,94 @@ async function rateTweetWithOpenRouter(tweetContext, tweetId, apiKey, mediaUrls,
             qaConversationHistory: indicatorInstance.qaConversationHistory
         };
     }
-    const reasoningEffort = browserGet('reasoningEffort', 'none');
-    const requestBody = {
-        model: selectedModel,
-        messages: [
-            {
-                role: "system",
-                content: [{ type: "text", text: REVIEW_SYSTEM_PROMPT + `
-USER'S CUSTOM INSTRUCTIONS:
-${currentInstructions}`}]
-            },
-            {
-                role: "user",
-                content: [
-                    {
-                        type: "text",
-                        text: JSON.stringify(tweetContext)
-                    }
-                ]
-            }
-        ],
-        temperature: modelTemperature,
-        top_p: modelTopP,
-        max_tokens: maxTokens,
+    const userContent = [{ type: 'text', text: JSON.stringify(tweetContext) }];
+    const requestBody = buildChatRequest([
+        { role: 'system', content: [{ type: 'text', text: REVIEW_SYSTEM_PROMPT + "\n\nUSER'S CUSTOM INSTRUCTIONS:\n" + currentInstructions }] },
+        { role: 'user', content: userContent }
+    ]);
+    if (mediaUrls.length && modelSupportsImages(selectedModel)) {
+        appendRatingMediaContent(userContent, await encodeImageUrlsAsDataUrls(mediaUrls));
+    }
+    const active = () => ScoreIndicatorRegistry.get(tweetId) === indicatorInstance;
+    if (!active()) return;
+    tweetCache.set(tweetId, { streaming: true, mediaUrls });
+    const streaming = appSettings.getBoolean('enableStreaming');
+    let score = null;
+    const preview = ({ content, reasoning }) => {
+        if (!active()) return;
+        score = extractTweetFilterScore(content) ?? score;
+        indicatorInstance.update({
+            status: TweetRatingStatus.STREAMING, score, reasoning,
+            description: content || 'Rating in progress...', questions: []
+        });
+        if (tweetCache.has(tweetId)) tweetCache.set(tweetId, { description: content, reasoning, score, streaming: true });
     };
-    if (reasoningEffort !== 'none') {
-        requestBody.reasoning = { effort: reasoningEffort };
-    }
-    if(browserGet('enableWebSearch',false)){
-        requestBody.tools = [{type: "openrouter:web_search"}];
-    }
-    if (selectedModel.includes('gemini')) {
-        requestBody.config = { safetySettings: safetySettings };
-    }
-    const ratingImageUrls = collectRatingImageUrls(mediaUrls, tweetContext);
-    let ratingMediaForModel = [];
-    if (ratingImageUrls.length > 0 && modelSupportsImages(selectedModel)) {
-        ratingMediaForModel = await encodeImageUrlsAsDataUrls(ratingImageUrls);
-        appendRatingMediaContent(requestBody.messages[1].content, ratingMediaForModel);
-    }
-    if (providerSort) {
-        requestBody.provider = { sort: providerSort, allow_fallbacks: true };
-    }
-    const useStreaming = browserGet('enableStreaming', false);
-    tweetCache.set(tweetId, {
-        streaming: true,
-        timestamp: Date.now(),
-        mediaUrls: mediaUrls
-    }, saveCacheImmediately);
-    let attempt = 0;
-    while (attempt < maxRetries) {
-        attempt++;
-        const now = Date.now();
-        const timeElapsed = now - lastAPICallTime;
-        if (timeElapsed < API_CALL_DELAY_MS) {
-            await new Promise(resolve => setTimeout(resolve, Math.max(0, API_CALL_DELAY_MS - timeElapsed)));
-        }
-        lastAPICallTime = now;
-        tweetProcessingState.incrementPending();
-        showStatus(`Rating tweet... (${pendingRequests} pending)`);
+    let answer;
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+        if (attempt > 1) await new Promise(resolve => setTimeout(resolve, (attempt - 1) ** 2 * 1000));
+        const delay = lastAPICallTime + API_CALL_DELAY_MS - Date.now();
+        if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
+        if (!active()) return;
+        lastAPICallTime = Date.now();
+        showStatus(`Rating tweet... (${tweetProcessingState.incrementPending()} pending)`);
         try {
-            let result;
-            if (useStreaming) {
-                result = await rateTweetStreaming(requestBody, apiKey, tweetId, indicatorInstance);
-            } else {
-                result = await rateTweet(requestBody, apiKey);
+            answer = await requestAnswer(requestBody, apiKey, tweetId, 30000, streaming && preview);
+            if (!isCompleteTweetAnalysisResponse(parseTweetFilterResponse(answer.content))) {
+                throw new Error('The model returned an invalid tweet-analysis JSON response.');
             }
-            if (!result.error && result.content) {
-                indicatorInstance.updateInitialReviewAndBuildHistory({
-                    fullContext: tweetContext,
-                    mediaUrls: mediaUrls,
-                    apiResponseContent: result.content,
-                    reviewSystemPrompt: REVIEW_SYSTEM_PROMPT,
-                    followUpSystemPrompt: FOLLOW_UP_SYSTEM_PROMPT,
-                    userInstructions: currentInstructions
-                });
-                const finalScore = indicatorInstance.score;
-                const finalQuestions = indicatorInstance.questions;
-                const finalDescription = indicatorInstance.description;
-                const finalQaHistory = indicatorInstance.qaConversationHistory;
-                tweetCache.set(tweetId, {
-                    score: finalScore,
-                    description: finalDescription,
-                    reasoning: result.reasoning || "",
-                    questions: finalQuestions,
-                    lastAnswer: "",
-                    mediaUrls: mediaUrls,
-                    streaming: false,
-                    timestamp: Date.now(),
-                    metadata: result.metadata || null,
-                    qaConversationHistory: finalQaHistory
-                }, saveCacheImmediately);
-                return {
-                    score: finalScore,
-                    content: result.content,
-                    reasoning: result.reasoning || "",
-                    questions: finalQuestions,
-                    error: false,
-                    cached: false,
-                    data: result.data,
-                    metadata: result.metadata || null,
-                    qaConversationHistory: finalQaHistory
-                };
-            }
-            throw new Error(result.content || "Failed to get valid rating content after multiple attempts");
+            break;
         } catch (error) {
-            console.error(`API error during attempt ${attempt}:`, error);
-            if (attempt === maxRetries) {
-                const errorContent = `Failed to get valid rating after multiple attempts: ${error.message}`;
-                indicatorInstance.updateInitialReviewAndBuildHistory({
-                    fullContext: tweetContext,
-                    mediaUrls: mediaUrls,
-                    apiResponseContent: JSON.stringify({
-                        Response: errorContent,
-                        Score: 5,
-                        Question1: 'N/A',
-                        Question2: 'N/A',
-                        Question3: 'N/A'
-                    }),
-                    reviewSystemPrompt: REVIEW_SYSTEM_PROMPT,
-                    followUpSystemPrompt: FOLLOW_UP_SYSTEM_PROMPT,
-                    userInstructions: currentInstructions
-                });
-                tweetCache.set(tweetId, {
-                    score: 5,
-                    description: errorContent,
-                    reasoning: "",
-                    questions: [],
-                    lastAnswer: "",
-                    error: true,
-                    mediaUrls: mediaUrls,
-                    streaming: false,
-                    timestamp: Date.now(),
-                    qaConversationHistory: indicatorInstance.qaConversationHistory
-                }, saveCacheImmediately);
-                return {
-                    score: 5,
-                    content: errorContent,
-                    reasoning: "",
-                    questions: [],
-                    lastAnswer: "",
-                    error: true,
-                    data: null,
-                    qaConversationHistory: indicatorInstance.qaConversationHistory
-                };
-            }
-        } finally {
-            cleanupRequest();
-        }
-        await new Promise(resolve => setTimeout(resolve, attempt ** 2 * 1000));
-    }
-}
-/**
- * Performs a non-streaming tweet rating request
- *
- * @param {Object} request - The formatted request body
- * @param {string} apiKey - API key for authentication
- * @returns {Promise<{content: string, reasoning: string, error: boolean, data: any}>} The rating result
- */
-async function rateTweet(request, apiKey) {
-    const result = await getCompletion(request, apiKey);
-    if (!result.error && result.data?.choices?.[0]?.message) {
-        const content = result.data.choices[0].message.content || "";
-        const reasoning = result.data.choices[0].message.reasoning || "";
-        const parsedResponse = parseTweetFilterResponse(content);
-        if (!isCompleteTweetAnalysisResponse(parsedResponse)) {
-            return {
-                error: true,
-                content: 'The model returned an invalid tweet-analysis JSON response.',
-                reasoning,
-                data: result.data
+            if (error.aborted || !active()) return;
+            if (attempt < maxRetries) continue;
+            const message = `Failed to get valid rating after multiple attempts: ${error.message}`;
+            answer = {
+                error: message,
+                content: JSON.stringify({ Response: message, Score: 5, Question1: 'N/A', Question2: 'N/A', Question3: 'N/A' })
             };
+        } finally {
+            showStatus(`Rating tweet... (${tweetProcessingState.decrementPending()} pending)`);
         }
-        return {
-            content,
-            reasoning,
-            data: result.data,
-            metadata: extractCompletionMetadata(result.data)
-        };
     }
-    return {
-        error: true,
-        content: result.error || "Unknown error",
-        reasoning: "",
-        data: null
-    };
-}
-/**
- * Performs a streaming tweet rating request with real-time UI updates
- *
- * @param {Object} request - The formatted request body
- * @param {string} apiKey - API key for authentication
- * @param {string} tweetId - The tweet ID
- * @param {ScoreIndicator} indicatorInstance - Receives interim streaming updates.
- */
-function rateTweetStreaming(request, apiKey, tweetId, indicatorInstance) {
-    return new Promise((resolve, reject) => {
-        let score = null;
-        getCompletionStreaming(
-            request,
-            apiKey,
-            ({ content, reasoning }) => {
-                score = extractTweetFilterScore(content) ?? score;
-                indicatorInstance.update({
-                    status: TweetRatingStatus.STREAMING, score,
-                    description: content || "Rating in progress...", reasoning, questions: []
-                });
-                if (tweetCache.has(tweetId)) {
-                    tweetCache.set(tweetId, { description: content, reasoning, score, streaming: true });
-                }
-            },
-            ({ content, reasoning, data }) => {
-                if (!isCompleteTweetAnalysisResponse(parseTweetFilterResponse(content))) {
-                    reject(new Error('The model returned an invalid tweet-analysis JSON response.'));
-                    return;
-                }
-                // The caller saves the final score and conversation together.
-                resolve({ content, reasoning, data, metadata: extractCompletionMetadata(data) });
-            },
-            error => reject(new Error(error.message)),
-            30000,
-            tweetId
-        );
+    if (!active() || !answer) return;
+    indicatorInstance.updateInitialReviewAndBuildHistory({
+        fullContext: tweetContext, mediaUrls, apiResponseContent: answer.content,
+        followUpSystemPrompt: FOLLOW_UP_SYSTEM_PROMPT, userInstructions: currentInstructions
     });
+    const rating = {
+        score: indicatorInstance.score,
+        description: indicatorInstance.description,
+        reasoning: answer.reasoning || '',
+        questions: answer.error ? [] : indicatorInstance.questions,
+        lastAnswer: '', streaming: false, error: answer.error || null,
+        metadata: extractCompletionMetadata(answer.data),
+        qaConversationHistory: indicatorInstance.qaConversationHistory
+    };
+    tweetCache.set(tweetId, rating, saveCacheImmediately);
+    return { ...rating, content: answer.error || answer.content, data: answer.data };
+}
+// Each streaming event already contains the cumulative answer. Only the latest
+// preview in each frame is useful; a terminal result always wins immediately.
+async function requestAnswer(request, apiKey, id, timeout, preview) {
+    if (!preview) {
+        const result = await getCompletion(request, apiKey, timeout);
+        const answer = result.data?.choices?.[0]?.message;
+        if (result.error || !answer?.content) throw new Error(result.message || 'No answer received.');
+        return { ...answer, data: result.data };
+    }
+    let frame, latest;
+    try {
+        return await new Promise((resolve, reject) => {
+            getCompletionStreaming(request, apiKey, chunk => {
+                latest = chunk;
+                frame ??= requestAnimationFrame(() => {
+                    frame = null;
+                    preview(latest);
+                });
+            }, resolve, error => reject(Object.assign(new Error(error.message), { aborted: error.aborted })), timeout, id);
+        });
+    } finally {
+        if (frame != null) cancelAnimationFrame(frame);
+    }
 }
 /**
  * Builds the initial conversation context when a question is asked before the
@@ -6280,12 +5880,7 @@ async function buildUnratedTweetConversationHistory(tweetId, apiKey, tweetArticl
  */
 function mergeConsecutiveUserMessages(messages) {
     return (messages || []).reduce((mergedMessages, message) => {
-        const clonedMessage = {
-            ...message,
-            content: Array.isArray(message.content)
-                ? message.content.map(contentItem => ({ ...contentItem }))
-                : []
-        };
+        const clonedMessage = { ...message, content: Array.isArray(message.content) ? message.content : [] };
         const previousMessage = mergedMessages[mergedMessages.length - 1];
         if (!previousMessage || previousMessage.role !== 'user' || clonedMessage.role !== 'user') {
             mergedMessages.push(clonedMessage);
@@ -6322,8 +5917,8 @@ function mergeConsecutiveUserMessages(messages) {
  * @returns {Promise<void>} Resolves when the answer is generated and UI updated.
  */
 async function answerFollowUpQuestion(tweetId, qaHistoryForApiCall, apiKey, tweetArticle, indicatorInstance) {
-    const questionTextForLogging = qaHistoryForApiCall.find(m => m.role === 'user' && m === qaHistoryForApiCall[qaHistoryForApiCall.length - 1])?.content.find(c => c.type === 'text')?.text || "User's question";
-    const useStreaming = browserGet('enableStreaming', false);
+    const questionTextForLogging = qaHistoryForApiCall.at(-1)?.content.find(c => c.type === 'text')?.text || "User's question";
+    const useStreaming = appSettings.getBoolean('enableStreaming');
     if (!qaHistoryForApiCall.some(message => message.role === 'system')) {
         try {
             const { systemMessage, tweetContextContent } = await buildUnratedTweetConversationHistory(tweetId, apiKey, tweetArticle);
@@ -6357,43 +5952,12 @@ async function answerFollowUpQuestion(tweetId, qaHistoryForApiCall, apiKey, twee
         }
     }
     qaHistoryForApiCall = mergeConsecutiveUserMessages(qaHistoryForApiCall);
-    const messagesForApi = await encodeMessageImagesAsDataUrls(qaHistoryForApiCall);
-    const request = {
-        model: selectedModel,
-        messages: messagesForApi,
-        temperature: modelTemperature,
-        top_p: modelTopP,
-        max_tokens: maxTokens,
-        stream: useStreaming
-    };
-    const reasoningEffort = browserGet('reasoningEffort', 'none');
-    if (reasoningEffort !== 'none') {
-        request.reasoning = { effort: reasoningEffort };
-    }
-    if(browserGet('enableWebSearch',false)){
-        request.tools = [{type: "openrouter:web_search"}];
-    }
-    if (selectedModel.includes('gemini')) {
-        request.config = { safetySettings: safetySettings };
-    }
-    if (providerSort) {
-        request.provider = { sort: providerSort, allow_fallbacks: true };
-    }
     try {
-        let answer;
-        if (useStreaming) {
-            answer = await new Promise((resolve, reject) => {
-                getCompletionStreaming(
-                    request, apiKey,
-                    ({ content, reasoning }) => indicatorInstance.renderStreamingAnswer(content, reasoning),
-                    resolve, error => reject(new Error(error.message)), 60000, `followup-${tweetId}`
-                );
-            });
-        } else {
-            const result = await getCompletion(request, apiKey, 60000);
-            answer = result.data?.choices?.[0]?.message;
-            if (result.error || !answer?.content) throw new Error(result.message || "Failed to get follow-up answer.");
-        }
+        const request = buildChatRequest(await encodeMessageImagesAsDataUrls(qaHistoryForApiCall));
+        if (!indicatorInstance.indicatorElement) return;
+        const answer = await requestAnswer(request, apiKey, `followup-${tweetId}`, 60000,
+            useStreaming && (({ content, reasoning }) => indicatorInstance.renderStreamingAnswer(content, reasoning)));
+        if (!indicatorInstance.indicatorElement) return;
         const parsed = parseTweetFilterResponse(answer.content);
         if (!isCompleteConversationResponse(parsed)) {
             throw new Error('The model returned an invalid conversation JSON response.');
@@ -6412,6 +5976,7 @@ async function answerFollowUpQuestion(tweetId, qaHistoryForApiCall, apiKey, twee
             questions: parsed.questions
         });
     } catch (error) {
+        if (error.aborted || !indicatorInstance.indicatorElement) return;
         console.error(`[FollowUp] Error answering question for ${tweetId}:`, error);
         const message = `Error answering question: ${error.message}`;
         indicatorInstance.updateConversationHistoryEntry(questionTextForLogging, message);
@@ -6422,7 +5987,7 @@ async function answerFollowUpQuestion(tweetId, qaHistoryForApiCall, apiKey, twee
     }
 }
     // ----- twitter-desloppifier.js -----
-const VERSION = '3.0.0';
+const VERSION = '4.0.0';
 (function () {
     'use strict';
     console.log(`X/Twitter Tweet De-Sloppification Activated (v${VERSION} - Enhanced)`);

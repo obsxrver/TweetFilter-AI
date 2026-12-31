@@ -6,7 +6,6 @@ let userDefinedInstructions = instructionsManager.getCurrentInstructions() || DE
 let currentFilterThreshold = appSettings.getInteger('filterThreshold');
 let observedTargetNode = null;
 let lastAPICallTime = 0;
-let pendingRequests = 0;
 const MAX_RETRIES = 5;
 let availableModels = [];
 let selectedModel = appSettings.get('selectedModel');
@@ -70,16 +69,6 @@ const MEDIA_VIDEO_SELECTOR = 'video[poster*="pbs.twimg.com"], video';
 const PERMALINK_SELECTOR = 'a[href*="/status/"] time';
 const WEBSITE_CARD_SELECTOR = '[data-testid="card.wrapper"]';
 
-function getModelIdentifierCandidates(model) {
-  return [
-    model?.slug,
-    model?.id,
-    model?.canonical_slug,
-    model?.endpoint?.model_variant_slug,
-    model?.name
-  ];
-}
-
 function modelHasImageInput(model) {
   if (!model) {
     return false;
@@ -88,10 +77,9 @@ function modelHasImageInput(model) {
   const modalities = [
     ...(Array.isArray(model.input_modalities) ? model.input_modalities : []),
     ...(Array.isArray(model.architecture?.input_modalities) ? model.architecture.input_modalities : []),
-    ...(typeof model.architecture?.modality === 'string' ? model.architecture.modality.split(/[+,/ ]/) : [])
-  ].map(modality => modality.toLowerCase());
-
-  return modalities.includes('image');
+    ...(typeof model.architecture?.modality === 'string' ? model.architecture.modality.split('->')[0].split(/[+,/ ]/) : [])
+  ];
+  return modalities.some(value => typeof value === 'string' && value.toLowerCase() === 'image');
 }
 
 let selectedImageSupport;
@@ -100,9 +88,8 @@ function rememberSelectedModelImageSupport() {
   const support = {};
   for (const modelId of [selectedModel, selectedImageModel]) {
     const normalized = modelId?.toLowerCase();
-    const model = availableModels.find(candidate => getModelIdentifierCandidates(candidate)
-      .some(value => typeof value === 'string' && value.toLowerCase() === normalized));
-    if (model) support[modelId] = modelHasImageInput(model);
+    const model = availableModels.find(candidate => candidate.aliases.includes(normalized));
+    if (model) support[modelId] = model.vision;
     else if (selectedImageSupport?.[modelId] === true) support[modelId] = true;
   }
   selectedImageSupport = support;

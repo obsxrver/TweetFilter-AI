@@ -38,8 +38,7 @@ class ScoreIndicator {
         this.editingTurnIndex = null;
         this._lastScrollPosition = 0;
 
-        this._boundMethodHandlers = Object.create(null);
-        this._listenerTeardowns = [];
+        this._listeners = new AbortController();
 
         try {
             this._createIndicator(tweetArticle);
@@ -64,14 +63,13 @@ class ScoreIndicator {
         if (!this._attachIndicatorToMetadataRow(initialTweetArticle)) initialTweetArticle.appendChild(this.indicatorElement);
         if (isMobileDevice()) this.indicatorElement.classList.add('mobile-indicator');
         this._updateIndicatorUI();
-        this._registerDomListener(this.indicatorElement, 'pointerenter', this._getBoundMethodHandler('_handleMouseEnter'));
-        this._registerDomListener(this.indicatorElement, 'pointerleave', this._getBoundMethodHandler('_handleMouseLeave'));
-        this._registerDomListener(this.indicatorElement, 'click', this._getBoundMethodHandler('_handleIndicatorClick'));
+        this._listen(this.indicatorElement, 'pointerenter', this._handleMouseEnter.bind(this));
+        this._listen(this.indicatorElement, 'pointerleave', this._handleMouseLeave.bind(this));
+        this._listen(this.indicatorElement, 'click', this._handleIndicatorClick.bind(this));
     }
 
     // Most timeline scores are never opened. Render the latest state on first use.
     _createTooltip() {
-        this._boundHandlers = {};
         this.questionTexts = new WeakMap();
         this.filePreviews = new Map();
         this.expandedReasoningTurns = new Set();
@@ -194,11 +192,6 @@ class ScoreIndicator {
         this.scoreTextElement.style.display = 'none';
         this.tooltipScrollableContentElement.appendChild(this.scoreTextElement);
 
-        this.followUpQuestionsTextElement = document.createElement('div');
-        this.followUpQuestionsTextElement.className = 'follow-up-questions-text-from-description';
-        this.followUpQuestionsTextElement.style.display = 'none';
-        this.tooltipScrollableContentElement.appendChild(this.followUpQuestionsTextElement);
-
         this.conversationContainerElement = document.createElement('div');
         this.conversationContainerElement.className = 'tooltip-conversation-history';
         this.tooltipScrollableContentElement.appendChild(this.conversationContainerElement);
@@ -216,7 +209,7 @@ class ScoreIndicator {
         this.customQuestionInput.className = 'tooltip-custom-question-input';
         this.customQuestionInput.rows = 1;
 
-        this.customQuestionInput.addEventListener('input', function() {
+        this._listen(this.customQuestionInput, 'input', function() {
 
             if (this.value.trim() === '') {
                 this.style.height = 'auto';
@@ -316,10 +309,10 @@ class ScoreIndicator {
         this._updateTooltipUI();
         this.autoScrollConversation = true;
         if (this.conversationContainerElement) {
-            this._registerDomListener(
+            this._listen(
                 this.conversationContainerElement,
                 'scroll',
-                this._getBoundMethodHandler('_handleConversationScroll')
+                this._handleConversationScroll.bind(this)
             );
         }
 
@@ -333,181 +326,51 @@ class ScoreIndicator {
      * @private
      */
     _initializeMobileInteractionFix() {
-        this._hasFirstInteraction = false;
-
-        const handleFirstTap = (e) => {
-            if (!this._hasFirstInteraction) {
-
-                this._hasFirstInteraction = true;
-
-                const scrollTop = this.tooltipScrollableContentElement?.scrollTop || 0;
-
-                setTimeout(() => {
-                    if (this.tooltipScrollableContentElement &&
-                        this.tooltipScrollableContentElement.scrollTop !== scrollTop) {
-
-                        this.tooltipScrollableContentElement.scrollTop = scrollTop;
-                    }
-                }, 0);
-
-                if (e.target === this.customQuestionInput && e.type === 'touchstart') {
-
-                    requestAnimationFrame(() => {
-                        if (this.tooltipScrollableContentElement) {
-                            this.tooltipScrollableContentElement.scrollTop = scrollTop;
-                        }
-                    });
-                }
-            }
+        let firstTap = true;
+        let beforeFocus = 0;
+        const restore = top => {
+            if (this.tooltipScrollableContentElement) this.tooltipScrollableContentElement.scrollTop = top;
         };
-
-        const interactiveElements = [
-            this.customQuestionInput,
-            this.customQuestionButton,
-            this.reasoningToggle,
-            this.metadataToggle,
-            this.pinButton,
-            this.copyButton,
-            this.exportButton,
-            this.tooltipCloseButton,
-            this.refreshButton,
-            this.rateButton,
-            this.scrollButton
-        ].filter(el => el);
-
-        interactiveElements.forEach(element => {
-            this._registerDomListener(element, 'touchstart', handleFirstTap, { passive: true, capture: true });
-        });
-
-        if (this.customQuestionInput) {
-            let scrollBeforeFocus = 0;
-
-            const handleInputTouchStart = () => {
-                scrollBeforeFocus = this.tooltipScrollableContentElement?.scrollTop || 0;
-            };
-            this._registerDomListener(this.customQuestionInput, 'touchstart', handleInputTouchStart, { passive: true });
-
-            const handleInputFocus = () => {
-
-                if (scrollBeforeFocus > 0) {
-                    requestAnimationFrame(() => {
-                        if (this.tooltipScrollableContentElement) {
-                            this.tooltipScrollableContentElement.scrollTop = scrollBeforeFocus;
-                        }
-                    });
-                }
-            };
-            this._registerDomListener(this.customQuestionInput, 'focus', handleInputFocus);
-        }
-
-        if (this.conversationContainerElement) {
-
-            const handleConversationTouchStart = (e) => {
-                const toggle = e.target.closest('.reasoning-toggle');
-                if (toggle) {
-                    handleFirstTap(e);
-                }
-            };
-            this._registerDomListener(this.conversationContainerElement, 'touchstart', handleConversationTouchStart, { passive: true, capture: true });
-        }
-
-        if (this.tooltipScrollableContentElement) {
-            let scrollLocked = false;
-
-            const handleTooltipTouchStart = (e) => {
-                scrollLocked = false;
-
-                if (!this._hasFirstInteraction) {
-                    const interactiveTarget = e.target.closest('button, textarea, .reasoning-toggle');
-                    if (interactiveTarget) {
-                        scrollLocked = true;
-                        const scrollTop = this.tooltipScrollableContentElement.scrollTop;
-
-                        requestAnimationFrame(() => {
-                            if (scrollLocked && this.tooltipScrollableContentElement) {
-                                this.tooltipScrollableContentElement.scrollTop = scrollTop;
-                            }
-                        });
-
-                        setTimeout(() => {
-                            scrollLocked = false;
-                        }, 100);
-                    }
-                }
-            };
-            this._registerDomListener(this.tooltipScrollableContentElement, 'touchstart', handleTooltipTouchStart, { passive: true });
-        }
-    }
-
-    /**
-     * Returns a memoized instance-bound handler for a class method.
-     * @param {string} methodName
-     * @returns {Function}
-     */
-    _getBoundMethodHandler(methodName) {
-        if (!this._boundMethodHandlers[methodName]) {
-            const method = this[methodName];
-            if (typeof method !== 'function') {
-                throw new Error(`[ScoreIndicator ${this.tweetId}] Missing handler method: ${methodName}`);
-            }
-            this._boundMethodHandlers[methodName] = method.bind(this);
-        }
-        return this._boundMethodHandlers[methodName];
-    }
-
-    /**
-     * Registers a DOM event listener and tracks teardown for `destroy()`.
-     * @param {EventTarget | null | undefined} target
-     * @param {string} eventName
-     * @param {Function} handler
-     * @param {AddEventListenerOptions|boolean} [options]
-     */
-    _registerDomListener(target, eventName, handler, options) {
-        if (!target || typeof target.addEventListener !== 'function' || typeof handler !== 'function') {
-            return;
-        }
-        target.addEventListener(eventName, handler, options);
-        this._listenerTeardowns.push(() => {
-            if (target && typeof target.removeEventListener === 'function') {
-                target.removeEventListener(eventName, handler, options);
-            }
+        // Capture once on the tooltip, including dynamically rendered controls.
+        this._listen(this.tooltipElement, 'touchstart', event => {
+            const top = this.tooltipScrollableContentElement.scrollTop;
+            if (event.target === this.customQuestionInput) beforeFocus = top;
+            if (!firstTap || !event.target.closest('button, textarea, .reasoning-toggle, .scroll-to-bottom-button')) return;
+            firstTap = false;
+            setTimeout(() => restore(top), 0);
+            requestAnimationFrame(() => restore(top));
+        }, { passive: true, capture: true });
+        this._listen(this.customQuestionInput, 'focus', () => {
+            if (beforeFocus) requestAnimationFrame(() => restore(beforeFocus));
         });
     }
 
-    /**
-     * Runs and clears all registered listener teardowns.
-     */
-    _removeRegisteredListeners() {
-        for (let i = this._listenerTeardowns.length - 1; i >= 0; i -= 1) {
-            try {
-                this._listenerTeardowns[i]();
-            } catch (error) {
-                console.warn(`[ScoreIndicator ${this.tweetId}] Failed to remove a listener:`, error);
-            }
-        }
-        this._listenerTeardowns = [];
+    _listen(target, event, handler, options) {
+        target.addEventListener(event, handler, { ...options, signal: this._listeners.signal });
     }
 
     _addTooltipListeners() {
-        this._registerDomListener(this.tooltipElement, 'pointerenter', this._getBoundMethodHandler('_handleTooltipMouseEnter'));
-        this._registerDomListener(this.tooltipElement, 'pointerleave', this._getBoundMethodHandler('_handleTooltipMouseLeave'));
+        this._listen(this.conversationContainerElement, 'click', this._handleConversationAction.bind(this));
+        this._attachConversationReasoningListeners();
+        this._listen(this.tooltipElement, 'pointerenter', this._handleTooltipMouseEnter.bind(this));
+        this._listen(this.tooltipElement, 'pointerleave', this._handleTooltipMouseLeave.bind(this));
 
-        this._registerDomListener(this.tooltipScrollableContentElement, 'scroll', this._getBoundMethodHandler('_handleTooltipScroll'));
+        this._listen(this.tooltipScrollableContentElement, 'scroll', this._handleTooltipScroll.bind(this));
 
-        this._registerDomListener(this.pinButton, 'click', this._getBoundMethodHandler('_handlePinClick'));
-        this._registerDomListener(this.copyButton, 'click', this._getBoundMethodHandler('_handleCopyClick'));
-        this._registerDomListener(this.exportButton, 'click', this._getBoundMethodHandler('_handleExportClick'));
-        this._registerDomListener(this.tooltipCloseButton, 'click', this._getBoundMethodHandler('_handleCloseClick'));
-        this._registerDomListener(this.reasoningToggle, 'click', this._getBoundMethodHandler('_handleReasoningToggleClick'));
-        this._registerDomListener(this.scrollButton, 'click', this._getBoundMethodHandler('_handleScrollButtonClick'));
-        this._registerDomListener(this.refreshButton, 'click', this._getBoundMethodHandler('_handleRefreshClick'));
-        this._registerDomListener(this.rateButton, 'click', this._getBoundMethodHandler('_handleRateClick'));
+        this._listen(this.pinButton, 'click', this._handlePinClick.bind(this));
+        this._listen(this.copyButton, 'click', this._handleCopyClick.bind(this));
+        this._listen(this.exportButton, 'click', this._handleExportClick.bind(this));
+        this._listen(this.tooltipCloseButton, 'click', this._handleCloseClick.bind(this));
+        this._listen(this.reasoningToggle, 'click', this._handleReasoningToggleClick.bind(this));
+        this._listen(this.scrollButton, 'click', this._handleScrollButtonClick.bind(this));
+        this._listen(this.refreshButton, 'click', this._handleRefreshClick.bind(this));
+        this._listen(this.rateButton, 'click', this._handleRateClick.bind(this));
 
-        this._registerDomListener(this.followUpQuestionsElement, 'click', this._getBoundMethodHandler('_handleFollowUpQuestionClick'));
+        this._listen(this.followUpQuestionsElement, 'click', this._handleFollowUpQuestionClick.bind(this));
 
         if (isMobileDevice() && this.followUpQuestionsElement) {
             let touchStart = null;
-            this._boundHandlers.handleFollowUpTouchStart = (e) => {
+            const handleFollowUpTouchStart = (e) => {
                 const button = e.target.closest('.follow-up-question-button');
                 if (button) {
                     e.preventDefault();
@@ -516,7 +379,7 @@ class ScoreIndicator {
                 }
             };
 
-            this._boundHandlers.handleFollowUpTouchEnd = (e) => {
+            const handleFollowUpTouchEnd = (e) => {
                 const button = e.target.closest('.follow-up-question-button');
                 if (button && touchStart?.button === button) {
                     e.preventDefault();
@@ -539,32 +402,31 @@ class ScoreIndicator {
                 }
             };
 
-            this._registerDomListener(this.followUpQuestionsElement, 'touchstart', this._boundHandlers.handleFollowUpTouchStart, { passive: false });
-            this._registerDomListener(this.followUpQuestionsElement, 'touchend', this._boundHandlers.handleFollowUpTouchEnd, { passive: false });
+            this._listen(this.followUpQuestionsElement, 'touchstart', handleFollowUpTouchStart, { passive: false });
+            this._listen(this.followUpQuestionsElement, 'touchend', handleFollowUpTouchEnd, { passive: false });
         }
 
-        this._registerDomListener(this.customQuestionButton, 'click', this._getBoundMethodHandler('_handleCustomQuestionClick'));
+        this._listen(this.customQuestionButton, 'click', this._handleCustomQuestionClick.bind(this));
 
-        this._boundHandlers.handleKeyDown = (event) => {
+        const handleKeyDown = (event) => {
             if (event.key === 'Enter' && !event.shiftKey) {
                 event.preventDefault();
                 this._handleCustomQuestionClick(event);
             }
         };
-        this._registerDomListener(this.customQuestionInput, 'keydown', this._boundHandlers.handleKeyDown);
-        this._boundHandlers.handleQuestionPaste = this._getBoundMethodHandler('_handleQuestionPaste');
-        this._registerDomListener(this.customQuestionInput, 'paste', this._boundHandlers.handleQuestionPaste);
+        this._listen(this.customQuestionInput, 'keydown', handleKeyDown);
+        this._listen(this.customQuestionInput, 'paste', this._handleQuestionPaste.bind(this));
 
-        this._registerDomListener(this.metadataToggle, 'click', this._getBoundMethodHandler('_handleMetadataToggleClick'));
+        this._listen(this.metadataToggle, 'click', this._handleMetadataToggleClick.bind(this));
 
         if (this.attachImageButton && this.followUpImageInput) {
-            this._boundHandlers.handleAttachImageClick = (event) => {
+            const handleAttachImageClick = (event) => {
                 event.preventDefault();
                 event.stopPropagation();
                 this.followUpImageInput.click();
             };
-            this._registerDomListener(this.attachImageButton, 'click', this._boundHandlers.handleAttachImageClick);
-            this._registerDomListener(this.followUpImageInput, 'change', this._getBoundMethodHandler('_handleFollowUpImageSelect'));
+            this._listen(this.attachImageButton, 'click', handleAttachImageClick);
+            this._listen(this.followUpImageInput, 'change', this._handleFollowUpImageSelect.bind(this));
         }
 
     }
@@ -674,18 +536,15 @@ class ScoreIndicator {
     /**
      * Splits a unified JSON response into tooltip display sections.
      * @param {string} fullDescription
-     * @returns {{analysisContent: string, scoreContent: string, questionsContent: string}}
+     * @returns {{analysisContent: string, scoreContent: string}}
      */
     _extractDescriptionSections(fullDescription) {
         const parsedResponse = parseTweetFilterResponse(fullDescription);
-        const streamingResponse = extractStreamingResponse(fullDescription);
         const looksLikeJsonEnvelope = /^\s*(?:```(?:json)?\s*)?\{/i.test(String(fullDescription || ''));
-        const analysisContent = parsedResponse.response || streamingResponse.text ||
+        const analysisContent = parsedResponse.response || extractStreamingResponse(fullDescription).text ||
             ((parsedResponse.isValidJson || looksLikeJsonEnvelope) ? "*Waiting for analysis...*" : fullDescription);
         const scoreContent = parsedResponse.score !== null ? String(parsedResponse.score) : "";
-        const questionsContent = parsedResponse.questions.join('\n');
-
-        return { analysisContent, scoreContent, questionsContent };
+        return { analysisContent, scoreContent };
     }
 
     /**
@@ -724,21 +583,13 @@ class ScoreIndicator {
     /** Updates the content and potentially scroll position of the tooltip. */
     _updateTooltipUI() {
 
-        if (!this.tooltipElement || !this.tooltipScrollableContentElement || !this.descriptionElement || !this.scoreTextElement || !this.followUpQuestionsTextElement || !this.reasoningTextElement || !this.reasoningDropdown || !this.conversationContainerElement || !this.followUpQuestionsElement || !this.metadataElement || !this.metadataDropdown) {
-            return;
-        }
-
+        if (!this.tooltipElement) return;
         const previousScrollTop = this.tooltipScrollableContentElement.scrollTop;
-
-        const {
-            analysisContent,
-            scoreContent,
-            questionsContent
-        } = this._extractDescriptionSections(this.description || "");
+        const { analysisContent, scoreContent } = this._extractDescriptionSections(this.description || "");
 
         let contentChanged = false;
 
-        const formattedAnalysis = formatTooltipDescription(analysisContent).description;
+        const formattedAnalysis = renderTooltipMarkdown(analysisContent || '*waiting for content...*');
         if (this.descriptionElement.innerHTML !== formattedAnalysis) {
             this.descriptionElement.innerHTML = formattedAnalysis;
             contentChanged = true;
@@ -761,20 +612,7 @@ class ScoreIndicator {
             }
         }
 
-        if (questionsContent) {
-            const formattedQuestionsText = questionsContent.replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>');
-            if (this.followUpQuestionsTextElement.innerHTML !== formattedQuestionsText) {
-                this.followUpQuestionsTextElement.innerHTML = formattedQuestionsText;
-
-            }
-        } else {
-            if (this.followUpQuestionsTextElement.innerHTML !== '') {
-                this.followUpQuestionsTextElement.innerHTML = '';
-            }
-        }
-        this.followUpQuestionsTextElement.style.display = 'none';
-
-        const formattedReasoning = formatTooltipDescription("", this.reasoning).reasoning;
+        const formattedReasoning = formatReasoning(this.reasoning);
         if (this.reasoningTextElement.innerHTML !== formattedReasoning) {
             this.reasoningTextElement.innerHTML = formattedReasoning;
             contentChanged = true;
@@ -789,7 +627,6 @@ class ScoreIndicator {
         if (this.conversationContainerElement.innerHTML !== renderedHistory) {
             this.conversationContainerElement.innerHTML = renderedHistory;
             this.conversationContainerElement.style.display = this.conversationHistory.length > 0 ? 'block' : 'none';
-            this._attachConversationReasoningListeners();
             contentChanged = true;
         }
 
@@ -938,7 +775,7 @@ class ScoreIndicator {
 
             let reasoningHtml = '';
             if (turn.reasoning && turn.reasoning.trim() !== '' && turn.answer !== 'pending') {
-                const formattedReasoning = formatTooltipDescription("", turn.reasoning).reasoning;
+                const formattedReasoning = formatReasoning(turn.reasoning);
 
                 const wasExpanded = this.expandedReasoningTurns.has(index);
                 const expandedClass = wasExpanded ? ' expanded' : '';
@@ -978,7 +815,7 @@ class ScoreIndicator {
                 : '';
 
             historyHtml += `
-                <div class="conversation-turn">
+                <div class="conversation-turn" data-turn="${index}">
                     ${questionHtml}
                     ${uploadedImageHtml}
                     ${reasoningHtml}
@@ -1000,16 +837,7 @@ class ScoreIndicator {
     _attachConversationReasoningListeners() {
         if (!this.conversationContainerElement) return;
 
-        if (!this._boundHandlers.handleConversationAction) {
-            this._boundHandlers.handleConversationAction = this._getBoundMethodHandler('_handleConversationAction');
-            this._registerDomListener(this.conversationContainerElement, 'click', this._boundHandlers.handleConversationAction);
-        }
-
-        if (this._boundHandlers.handleConversationReasoningToggle) {
-            return;
-        }
-
-        this._boundHandlers.handleConversationReasoningToggle = (e) => {
+        this._listen(this.conversationContainerElement, 'click', e => {
             const toggleButton = e.target.closest('.conversation-reasoning .reasoning-toggle');
             if (!toggleButton) return;
 
@@ -1026,8 +854,7 @@ class ScoreIndicator {
 
             const scrollTop = this.tooltipScrollableContentElement?.scrollTop || 0;
 
-            const turnIndex = Array.from(this.conversationContainerElement.querySelectorAll('.conversation-turn'))
-                .indexOf(dropdown.closest('.conversation-turn'));
+            const turnIndex = Number(dropdown.closest('.conversation-turn').dataset.turn);
             const isExpanded = !this.expandedReasoningTurns.has(turnIndex);
             if (isExpanded) this.expandedReasoningTurns.add(turnIndex);
             else this.expandedReasoningTurns.delete(turnIndex);
@@ -1044,9 +871,7 @@ class ScoreIndicator {
                     }
                 });
             }
-        };
-
-        this._registerDomListener(this.conversationContainerElement, 'click', this._boundHandlers.handleConversationReasoningToggle);
+        });
     }
 
     /** Handles edit, save, cancel, and reroll actions for prior turns. */
@@ -1058,7 +883,7 @@ class ScoreIndicator {
         event.stopPropagation();
         if (this.isFollowUpPending) return;
 
-        const turnIndex = Array.from(this.conversationContainerElement.querySelectorAll('.conversation-turn')).indexOf(actionButton.closest('.conversation-turn'));
+        const turnIndex = Number(actionButton.closest('.conversation-turn').dataset.turn);
         if (!Number.isInteger(turnIndex) || !this.conversationHistory[turnIndex]) return;
 
         if (actionButton.classList.contains('conversation-edit-button')) {
@@ -1120,10 +945,10 @@ class ScoreIndicator {
 
         for (let messageIndex = hasInitialRating ? 3 : 1; messageIndex < this.qaConversationHistory.length; messageIndex += 1) {
             if (this.qaConversationHistory[messageIndex]?.role !== 'user') continue;
-            const assistantIndex = this.qaConversationHistory.findIndex((message, index) =>
-                index > messageIndex && message.role === 'assistant'
-            );
-            if (assistantIndex === -1 || !this.conversationHistory[turnIndex]) break;
+            let assistantIndex = messageIndex + 1;
+            while (assistantIndex < this.qaConversationHistory.length &&
+                this.qaConversationHistory[assistantIndex].role !== 'assistant') assistantIndex++;
+            if (assistantIndex === this.qaConversationHistory.length || !this.conversationHistory[turnIndex]) break;
             this.conversationHistory[turnIndex].qaUserIndex = messageIndex;
             this.conversationHistory[turnIndex].qaAssistantIndex = assistantIndex;
             turnIndex += 1;
@@ -1176,9 +1001,7 @@ class ScoreIndicator {
         const userApiMessage = isReroll
             ? this._cloneConversationMessage(originalUserMessage)
             : this._replaceQuestionInApiMessage(originalUserMessage, questionText);
-        const historyPrefix = this.qaConversationHistory
-            .slice(0, userMessageIndex)
-            .map(message => this._cloneConversationMessage(message));
+        const historyPrefix = this.qaConversationHistory.slice(0, userMessageIndex);
 
         this.qaConversationHistory = historyPrefix;
         this.conversationHistory = this.conversationHistory.slice(0, turnIndex);
@@ -2006,15 +1829,14 @@ class ScoreIndicator {
     _renderStreamingAnswer(streamingText, reasoningText = '') {
         if (!this.conversationContainerElement) return;
 
-        const conversationTurns = this.conversationContainerElement.querySelectorAll('.conversation-turn');
-        const lastTurnElement = conversationTurns.length > 0 ? conversationTurns[conversationTurns.length - 1] : null;
+        const lastTurnElement = this.conversationContainerElement.lastElementChild;
 
         if (!lastTurnElement) {
             console.warn(`[ScoreIndicator ${this.tweetId}] Could not find last conversation turn to render streaming answer.`);
             return;
         }
 
-        const lastHistoryEntry = this.conversationHistory.length > 0 ? this.conversationHistory[this.conversationHistory.length -1] : null;
+        const lastHistoryEntry = this.conversationHistory.at(-1);
         if (!(lastHistoryEntry && lastHistoryEntry.answer === 'pending')) {
             console.warn(`[ScoreIndicator ${this.tweetId}] Attempted to render streaming answer, but last history entry is not pending.`);
             return;
@@ -2208,13 +2030,11 @@ class ScoreIndicator {
     destroy() {
         this._cancelScheduledHide();
 
-        if (window.activeStreamingRequests && window.activeStreamingRequests[this.tweetId]) {
-            console.log(`Cleaning up active streaming request for tweet ${this.tweetId}`);
-            window.activeStreamingRequests[this.tweetId].abort();
-            delete window.activeStreamingRequests[this.tweetId];
-        }
-
-        this._removeRegisteredListeners();
+        const requests = window.activeStreamingRequests;
+        requests?.[this.tweetId]?.abort();
+        requests?.[`followup-${this.tweetId}`]?.abort();
+        if (this.tweetId && tweetCache.isStreaming(this.tweetId)) tweetCache.delete(this.tweetId);
+        this._listeners?.abort();
 
         this.indicatorElement?.remove();
         this.tooltipElement?.remove();
@@ -2222,36 +2042,13 @@ class ScoreIndicator {
         ScoreIndicatorRegistry.remove(this.tweetId);
 
         this.filePreviews?.clear();
-        this.tweetArticle = null;
-        this.indicatorElement = null;
-        this.tooltipElement = null;
-        this.pinButton = null;
-        this.copyButton = null;
-        this.exportButton = null;
-        this.exportInstructionsElement = null;
-        this.tooltipCloseButton = null;
-        this.reasoningToggle = null;
-        this.scrollButton = null;
-        this.conversationContainerElement = null;
-        this.followUpQuestionsElement = null;
-        this.customQuestionContainer = null;
-        this.customQuestionInput = null;
-        this.customQuestionButton = null;
-
-        this.followUpImageContainer = null;
-        this.followUpImageInput = null;
         this.uploadedImageDataUrls = [];
-        this.refreshButton = null;
-        this.rateButton = null;
-
-        this.metadataDropdown = null;
-        this.metadataToggle = null;
-        this.metadataArrow = null;
-        this.metadataContent = null;
-
-        this.tooltipScrollableContentElement = null;
-        this._boundMethodHandlers = Object.create(null);
-        this._listenerTeardowns = [];
+        // A pending async operation may still hold this manager. Release the
+        // whole detached tooltip tree, including controls added in the future.
+        for (const key of Object.keys(this)) {
+            if (this[key]?.nodeType) this[key] = null;
+        }
+        this.indicatorElement = this.tooltipElement = this.tweetArticle = null;
     }
 
     /** Ensures the indicator element is attached to the correct current article element. */
@@ -2336,95 +2133,11 @@ class ScoreIndicator {
 
         this.questions = parsedResponse.questions;
 
-        if (this.conversationHistory.length > 0) {
-            const lastTurn = this.conversationHistory[this.conversationHistory.length - 1];
-            if (lastTurn.answer === 'pending') {
-                lastTurn.answer = answerText;
-
-            }
-        }
-
+        const lastTurn = this.conversationHistory.at(-1);
+        if (lastTurn?.answer === 'pending') lastTurn.answer = answerText;
         this._syncConversationHistoryApiIndices();
 
-        this._convertStreamingToDropdown();
-
-        this._updateTooltipUI();
-    }
-
-    /**
-     * Converts the streaming reasoning container to a proper reasoning dropdown after streaming completes.
-     * @private
-     */
-    _convertStreamingToDropdown() {
-        if (!this.conversationContainerElement) return;
-
-        const conversationTurns = this.conversationContainerElement.querySelectorAll('.conversation-turn');
-        const lastTurnElement = conversationTurns.length > 0 ? conversationTurns[conversationTurns.length - 1] : null;
-
-        if (!lastTurnElement) return;
-
-        const streamingContainer = lastTurnElement.querySelector('.streaming-reasoning-container');
-        if (streamingContainer) {
-            streamingContainer.remove();
-        }
-
-        const lastHistoryEntry = this.conversationHistory.length > 0 ? this.conversationHistory[this.conversationHistory.length - 1] : null;
-        if (!lastHistoryEntry || !lastHistoryEntry.reasoning || lastHistoryEntry.reasoning.trim() === '') {
-            return;
-        }
-
-        let reasoningDropdown = lastTurnElement.querySelector('.reasoning-dropdown');
-        if (!reasoningDropdown) {
-            reasoningDropdown = document.createElement('div');
-            reasoningDropdown.className = 'reasoning-dropdown conversation-reasoning';
-
-            const reasoningToggle = document.createElement('div');
-            reasoningToggle.className = 'reasoning-toggle';
-
-            const reasoningArrow = document.createElement('span');
-            reasoningArrow.className = 'reasoning-arrow';
-            reasoningArrow.textContent = '▶';
-
-            reasoningToggle.appendChild(reasoningArrow);
-            reasoningToggle.appendChild(document.createTextNode(' Show Reasoning Trace'));
-
-            const reasoningContent = document.createElement('div');
-            reasoningContent.className = 'reasoning-content';
-            const reasoningTextElement = document.createElement('div');
-            reasoningTextElement.className = 'reasoning-text';
-            reasoningContent.appendChild(reasoningTextElement);
-
-            reasoningDropdown.appendChild(reasoningToggle);
-            reasoningDropdown.appendChild(reasoningContent);
-
-            const answerRow = lastTurnElement.querySelector('.conversation-answer-row');
-            if (answerRow && answerRow.parentElement === lastTurnElement) {
-                lastTurnElement.insertBefore(reasoningDropdown, answerRow);
-            } else {
-                lastTurnElement.appendChild(reasoningDropdown);
-            }
-
-            reasoningToggle.addEventListener('click', (e) => {
-                e.stopPropagation();
-                const dropdown = e.target.closest('.reasoning-dropdown');
-                const content = dropdown?.querySelector('.reasoning-content');
-                const arrow = dropdown?.querySelector('.reasoning-arrow');
-                if (!dropdown || !content || !arrow) return;
-
-                const isExpanded = dropdown.classList.toggle('expanded');
-                arrow.textContent = isExpanded ? '▼' : '▶';
-                content.style.maxHeight = isExpanded ? '200px' : '0';
-                content.style.padding = isExpanded ? '8px' : '0 8px';
-            });
-        }
-
-        const reasoningTextElement = reasoningDropdown.querySelector('.reasoning-text');
-        if (reasoningTextElement) {
-            const formattedReasoning = formatTooltipDescription("", lastHistoryEntry.reasoning).reasoning;
-            reasoningTextElement.innerHTML = formattedReasoning;
-        }
-
-        reasoningDropdown.style.display = 'block';
+        // finalizeFollowUpInteraction renders the completed turn and controls together.
     }
 
     /**
@@ -2533,10 +2246,8 @@ class ScoreIndicator {
 
         if (!this.tweetId) return;
 
-        if (window.activeStreamingRequests && window.activeStreamingRequests[this.tweetId]) {
-            window.activeStreamingRequests[this.tweetId].abort();
-            delete window.activeStreamingRequests[this.tweetId];
-        }
+        window.activeStreamingRequests?.[this.tweetId]?.abort();
+        window.activeStreamingRequests?.[`followup-${this.tweetId}`]?.abort();
 
         if (tweetCache.has(this.tweetId)) {
             tweetCache.delete(this.tweetId);
@@ -2677,13 +2388,6 @@ const ScoreIndicatorRegistry = {
     }
 };
 
-function formatTooltipDescription(description = "", reasoning = "") {
-    const descriptionText = description || '*waiting for content...*';
-    const reasoningText = reasoning && reasoning.trim()
-        ? reasoning.replace(/\\n/g, '\n')
-        : '';
-    return {
-        description: renderTooltipMarkdown(descriptionText),
-        reasoning: reasoningText ? renderTooltipMarkdown(reasoningText) : ''
-    };
+function formatReasoning(text) {
+    return text?.trim() ? renderTooltipMarkdown(text.replace(/\\n/g, '\n')) : '';
 }

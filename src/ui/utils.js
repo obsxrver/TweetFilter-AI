@@ -11,6 +11,7 @@ function isMobileDevice() {
  * @param {string} message - The message to display.
  * @param {string} [type=\'info\'] - The type of message (info, error, warning, success).
  */
+let statusTimer;
 function showStatus(message, type = 'info') {
     const indicator = document.getElementById('status-indicator');
     if (!indicator) {
@@ -19,7 +20,8 @@ function showStatus(message, type = 'info') {
     }
     indicator.textContent = message;
     indicator.className = 'active ' + type;
-    setTimeout(() => { indicator.classList.remove('active', type); }, 3000);
+    clearTimeout(statusTimer);
+    statusTimer = setTimeout(() => { indicator.classList.remove('active', type); }, 3000);
 }
 
 const MAX_MODEL_IMAGE_PIXELS = 700_000;

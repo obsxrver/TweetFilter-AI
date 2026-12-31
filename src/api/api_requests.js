@@ -158,21 +158,24 @@ function getCompletionStreaming(request, apiKey, onChunk, onComplete, onError, t
     let responseObj = null;
     let streamComplete = false;
     let streamTimeout = null;
-    let usingReadableStream = false;
+    let reader, loadTimer, handle;
     let fallbackResponseSnapshot = "";
 
-    const removeActiveRequest = () => {
-        if (tweetId && window.activeStreamingRequests) {
+    // A transport may deliver several terminal events, including after abort.
+    const finish = () => {
+        if (streamComplete) return false;
+        streamComplete = true;
+        clearTimeout(streamTimeout);
+        clearTimeout(loadTimer);
+        if (tweetId && window.activeStreamingRequests?.[tweetId] === handle && handle) {
             delete window.activeStreamingRequests[tweetId];
         }
+        reader?.cancel?.()?.catch(() => {});
+        return true;
     };
 
     const completeStream = (extra = {}) => {
-        if (streamComplete) return;
-
-        streamComplete = true;
-        if (streamTimeout) clearTimeout(streamTimeout);
-        removeActiveRequest();
+        if (!finish()) return;
         try {
             onComplete({
                 content: content,
@@ -190,17 +193,8 @@ function getCompletionStreaming(request, apiKey, onChunk, onComplete, onError, t
         }
     };
 
-    const failStream = (message) => {
-        if (streamComplete) return;
-
-        streamComplete = true;
-        if (streamTimeout) clearTimeout(streamTimeout);
-        removeActiveRequest();
-        onError({
-            error: true,
-            message: message,
-            data: null
-        });
+    const failStream = message => {
+        if (finish()) onError({ error: true, message, data: null });
     };
 
     const resetStreamTimeout = () => {
@@ -212,7 +206,7 @@ function getCompletionStreaming(request, apiKey, onChunk, onComplete, onError, t
     };
 
     const handleSseData = (data) => {
-        if (data.trim() === "[DONE]") {
+        if (streamComplete || data.trim() === "[DONE]") {
             return true;
         }
 
@@ -226,7 +220,7 @@ function getCompletionStreaming(request, apiKey, onChunk, onComplete, onError, t
                 content += delta;
                 reasoning += reasoningDelta;
 
-                onChunk({
+                if (delta || reasoningDelta) onChunk({
                     chunk: delta,
                     reasoningChunk: reasoningDelta,
                     content: content,
@@ -322,16 +316,14 @@ function getCompletionStreaming(request, apiKey, onChunk, onComplete, onError, t
         timeout: timeout,
         responseType: "stream",
         onloadstart: function(response) {
-
+            if (streamComplete) return;
             if (!response?.response || typeof response.response.getReader !== "function") {
                 console.warn("ReadableStream is unavailable; waiting for the buffered response fallback.");
                 return;
             }
 
-            let reader;
             try {
                 reader = response.response.getReader();
-                usingReadableStream = true;
             } catch (error) {
                 console.warn("Could not open ReadableStream; waiting for the buffered response fallback.", error);
                 return;
@@ -340,53 +332,30 @@ function getCompletionStreaming(request, apiKey, onChunk, onComplete, onError, t
             resetStreamTimeout();
 
             const processStream = async () => {
-                try {
-                    let isDone = false;
-
-                    while (!isDone && !streamComplete) {
-                        const { done, value } = await reader.read();
-
-                        if (done) {
-                            isDone = true;
-                            break;
-                        }
-
-                        const chunk = decoder.decode(value, { stream: true });
-                        if (ingestTransportText(chunk)) isDone = true;
+                while (!streamComplete) {
+                    const { done, value } = await reader.read();
+                    if (streamComplete) return;
+                    if (done) {
+                        ingestTransportText(decoder.decode());
+                        sseParser.flush();
+                        break;
                     }
-
-                    const finalDecodedText = decoder.decode();
-                    if (finalDecodedText) ingestTransportText(finalDecodedText);
-                    sseParser.flush();
-                    completeStream();
-
-                } catch (error) {
-                    console.error("Stream processing error:", error);
-                    failStream(`Stream processing error: ${error.toString()}`);
+                    if (ingestTransportText(decoder.decode(value, { stream: true }))) break;
                 }
+                completeStream();
             };
-
-            processStream().catch(error => {
-                console.error("Unhandled stream error:", error);
-                failStream(`Unhandled stream error: ${error.toString()}`);
-            });
+            processStream().catch(error => failStream(`Stream processing error: ${error}`));
         },
-        onprogress: function(response) {
-            if (!usingReadableStream && !streamComplete) {
-                const receivedDoneEvent = ingestFallbackResponse(response);
-                if (receivedDoneEvent) {
-                    sseParser.flush();
-                    completeStream();
-                }
-            }
+        onprogress(response) {
+            if (!reader && !streamComplete && ingestFallbackResponse(response)) completeStream();
         },
         onload: async function(response) {
             if (streamComplete) return;
 
-            if (usingReadableStream) {
+            if (reader) {
                 // Some mobile engines fire load but never resolve the reader's
                 // final read. Give queued reads a turn, then finish exactly once.
-                setTimeout(() => {
+                loadTimer = setTimeout(() => {
                     if (!streamComplete) {
                         sseParser.flush();
                         completeStream({ completedByLoadFallback: true });
@@ -415,28 +384,17 @@ function getCompletionStreaming(request, apiKey, onChunk, onComplete, onError, t
         }
     });
 
-    const streamingRequestObj = {
-        abort: function() {
-            streamComplete = true;
-            if (streamTimeout) clearTimeout(streamTimeout);
-            tweetProcessingState.decrementPending();
-            try {
-                reqObj.abort();
-            } catch (e) {
-                console.error("Error aborting request:", e);
-            }
-
-            removeActiveRequest();
-
-            if (tweetId && tweetCache.get(tweetId)?.streaming) tweetCache.delete(tweetId);
+    handle = {
+        abort() {
+            if (!finish()) return;
+            try { reqObj.abort(); } catch (error) { console.warn('Stream abort failed', error); }
+            onError({ aborted: true, message: 'Request cancelled' });
         }
     };
-
-    if (tweetId && window.activeStreamingRequests) {
-        window.activeStreamingRequests[tweetId] = streamingRequestObj;
+    if (!streamComplete && tweetId && window.activeStreamingRequests) {
+        window.activeStreamingRequests[tweetId] = handle;
     }
-
-    return streamingRequestObj;
+    return handle;
 }
 
 let isOnlineListenerAttached = false;
@@ -472,14 +430,9 @@ function fetchAvailableModels() {
             try {
                 const data = JSON.parse(response.responseText);
                 if (Array.isArray(data.data)) {
-                    let filteredModels = data.data.filter(model => model && (model.id || model.canonical_slug));
-
-                    filteredModels.forEach(model => {
-                        model.slug = model.canonical_slug || model.id;
-                    });
-
-                    filteredModels.sort((a, b) => (Number(b.created) || 0) - (Number(a.created) || 0));
-                    availableModels = filteredModels;
+                    availableModels = data.data.filter(model => model?.id || model?.canonical_slug)
+                        .sort((a, b) => (Number(b.created) || 0) - (Number(a.created) || 0))
+                        .map(modelOption);
                     rememberSelectedModelImageSupport();
                     refreshModelsUI();
                     showStatus('Models updated!');

@@ -87,7 +87,7 @@ async function delayedProcessTweet(tweetArticle, tweetId, authorHandle, saveCach
             } else {
                 const media = collectRatingImageUrls([], context);
                 const rating = await rateTweetWithOpenRouter(context, tweetId, apiKey, media, 3, tweetArticle, authorHandle, saveCacheImmediately);
-                if (ScoreIndicatorRegistry.get(tweetId) !== indicator) return;
+                if (!rating || ScoreIndicatorRegistry.get(tweetId) !== indicator) return;
                 success = !rating.error;
                 indicator.update({
                     status: rating.error ? TweetRatingStatus.ERROR : rating.cached ? TweetRatingStatus.CACHED : TweetRatingStatus.RATED,
@@ -101,7 +101,7 @@ async function delayedProcessTweet(tweetArticle, tweetId, authorHandle, saveCach
         console.error(`Error processing tweet ${tweetId}:`, error);
         const description = 'Error during processing: ' + error.message;
         indicator.update({ status: TweetRatingStatus.ERROR, score: 5, description, questions: [] });
-        if (tweetCache.get(tweetId)?.streaming) tweetCache.delete(tweetId);
+        if (tweetCache.isStreaming(tweetId)) tweetCache.delete(tweetId);
     }
     if (success) tweetProcessingState.resetRetries(tweetId);
     else tweetProcessingState.clear(tweetId);
@@ -338,7 +338,11 @@ async function getFullContext(tweetArticle, tweetId, apiKey) {
 function applyFilteringToAll() {
     if (!observedTargetNode) return;
     const tweets = observedTargetNode.querySelectorAll(TWEET_ARTICLE_SELECTOR);
-    tweets.forEach(tweet => filterSingleTweet(tweet));
+    for (const article of tweets) {
+        const cell = article.closest('[data-testid="cellInnerDiv"]');
+        const captured = cellTweets.get(cell);
+        filterSingleTweet(article, captured?.id === getTweetID(article) ? captured : null);
+    }
 }
 
 async function handleThreads() {

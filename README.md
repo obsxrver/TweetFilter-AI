@@ -80,6 +80,9 @@ selected models instead of storing the full list of model IDs.
 Cache reads return independent snapshots. Use `tweetCache.set(id, patch)` for changes.
 Stored entries omit empty fields. Streaming patches reuse unchanged conversation
 data, and the index only needs a write when its membership changes or needs repair.
+The script keeps up to 64 recently used saved ratings in memory and reloads others
+on demand. Pending writes and live streams stay in memory until saved. This limit
+does not remove ratings or restrict the size of a conversation.
 The old immediate-save argument is accepted for compatibility; completed results save
 immediately regardless of that flag.
 

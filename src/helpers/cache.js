@@ -1,5 +1,10 @@
-/** Updates the cache statistics display in the General tab. */
+let statsFrame;
 function updateCacheStatsUI() {
+    statsFrame ??= requestAnimationFrame(renderCacheStats);
+}
+
+function renderCacheStats() {
+    statsFrame = null;
     const cachedCountEl = document.getElementById('cached-ratings-count');
     const whitelistedCountEl = document.getElementById('whitelisted-handles-count');
     const cachedCount = tweetCache.size;
@@ -11,7 +16,7 @@ function updateCacheStatsUI() {
     const statsBadge = document.getElementById("tweet-filter-stats-badge");
     if (statsBadge) statsBadge.innerHTML = `
             <span>${cachedCount} rated</span>
-            <span> | ${pendingRequests} pending</span>
+            <span> | ${tweetProcessingState.pendingRequestCount} pending</span>
             ${keepCount > 0 ? `<span style="margin-left: 5px;"> | ${keepCount} kept</span>` : ''}
         `;
 }

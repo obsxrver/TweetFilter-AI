@@ -35,6 +35,49 @@ function makeSseBody(contentChunks) {
     }).join('') + 'data: [DONE]\r\n\r\n';
 }
 
+test('aborting a stream settles it once, cancels the reader and ignores late callbacks', async () => {
+    let transport, finishRead, cancelled = 0, aborted = 0;
+    const errors = [];
+    const context = createContext(options => {
+        transport = options;
+        return { abort() { aborted++; options.onerror('late abort'); } };
+    });
+    const handle = context.getCompletionStreaming({}, 'key', assert.fail, assert.fail,
+        error => errors.push(error), 30000, '1');
+    transport.onloadstart({ response: { getReader: () => ({
+        read: () => new Promise(resolve => { finishRead = resolve; }),
+        cancel() { cancelled++; finishRead({ done: true }); }
+    }) } });
+    assert.equal(context.window.activeStreamingRequests['1'], handle);
+    handle.abort();
+    handle.abort();
+    await transport.onload({ responseText: makeSseBody(['late']) });
+    assert.equal(context.window.activeStreamingRequests['1'], undefined);
+    assert.equal(cancelled, 1);
+    assert.equal(aborted, 1);
+    assert.equal(errors.length, 1);
+    assert.equal(errors[0].aborted, true);
+});
+
+test('a burst renders the latest preview once and completion cancels pending frames', async () => {
+    let transport, frame;
+    const context = createContext(options => { transport = options; return {}; });
+    context.requestAnimationFrame = fn => { assert.equal(frame, undefined); frame = fn; return 0; };
+    context.cancelAnimationFrame = () => { frame = undefined; };
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/api/api.js'), 'utf8'), context);
+    const previews = [];
+    const answer = context.requestAnswer({}, 'key', '1', 30000, chunk => previews.push(chunk.content));
+    const burst = makeSseBody(Array(200).fill('a')).split('data: [DONE]')[0];
+    transport.onprogress({ responseText: burst });
+    const draw = frame;
+    frame = undefined;
+    draw();
+    assert.deepEqual(previews, ['a'.repeat(200)]);
+    await transport.onload({ responseText: burst + makeSseBody(['last']) });
+    assert.equal((await answer).content, 'a'.repeat(200) + 'last');
+    assert.equal(frame, undefined);
+});
+
 test('SSE parser preserves events split at arbitrary mobile transport boundaries', () => {
     const context = createContext();
     const received = [];

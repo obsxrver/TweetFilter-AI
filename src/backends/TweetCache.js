@@ -66,6 +66,8 @@ function normalizeTweetCacheEntry(entry, previous = {}) {
 
 /** Each rating has an independent storage key. Reads return snapshots. */
 class TweetCache {
+    // Only clean in-memory copies are replaceable. Storage has no entry limit.
+    static RESIDENT_LIMIT = 64;
     static SAVE_DELAY = 1500;
     static INDEX_KEY = 'tweetRating.index';
     static ENTRY_PREFIX = 'tweetRating.entry.';
@@ -74,6 +76,7 @@ class TweetCache {
 
     constructor() {
         this.entries = new Map();
+        this.recent = new Set();
         this.dirty = new Set();
         this.persistedIds = new Set();
         this.legacyKeys = new Set();
@@ -107,7 +110,10 @@ class TweetCache {
                     continue;
                 }
                 try {
-                    if (this.restore(id, JSON.parse(browserGet(this.entryKey(id), null)))) {
+                    const entry = JSON.parse(browserGet(this.entryKey(id), null));
+                    if (this.restorable(entry)) {
+                        // Keep just the ID until the timeline or an export needs the data.
+                        this.entries.set(id, null);
                         this.persistedIds.add(id);
                         continue;
                     }
@@ -151,16 +157,46 @@ class TweetCache {
         return typeof id === 'string' && id.length > 0 && id.length <= 128 && !/[\uD800-\uDFFF]/u.test(id);
     }
 
+    restorable(entry) {
+        return entry && typeof entry === 'object' && !Array.isArray(entry) &&
+            !entry.streaming && !['pending', 'streaming', 'processing'].includes(entry.status);
+    }
+
     restore(id, entry) {
-        if (!this.validId(id) || !entry || typeof entry !== 'object' || Array.isArray(entry)) return false;
-        if (entry.streaming || ['pending', 'streaming', 'processing'].includes(entry.status)) return false;
+        if (!this.validId(id) || !this.restorable(entry)) return false;
         entry.fromStorage = true;
         this.entries.set(id, normalizeTweetCacheEntry(entry));
         return true;
     }
 
+    // Insertion order gives constant-time eviction. Dirty and active entries
+    // stay pinned until the corresponding successful write.
+    touch(id, entry) {
+        this.recent.delete(id);
+        if (this.dirty.has(id) || !this.restorable(entry)) return;
+        this.recent.add(id);
+        if (this.recent.size > TweetCache.RESIDENT_LIMIT) {
+            const oldest = this.recent.values().next().value;
+            this.recent.delete(oldest);
+            this.entries.set(oldest, null);
+        }
+    }
+
+    read(id) {
+        let entry = this.entries.get(id);
+        if (entry === null) {
+            try {
+                const stored = JSON.parse(browserGet(this.entryKey(id), null));
+                if (!this.restore(id, stored)) return null;
+                entry = this.entries.get(id);
+            } catch (_) { return null; }
+        }
+        if (entry) this.touch(id, entry);
+        return entry;
+    }
+
     get(id) {
-        const entry = this.entries.get(String(id));
+        const entry = this.read(String(id));
         if (!entry) return null;
         const snapshot = copyCacheValue(entry);
         return {
@@ -176,7 +212,9 @@ class TweetCache {
         if (!id || !rating || typeof rating !== 'object') return;
         id = String(id);
         if (!this.validId(id)) return;
-        const previous = this.entries.get(id);
+        const previous = this.read(id);
+        // A failed read must never turn a partial update into a replacement.
+        if (previous === null) return;
         let next;
         try {
             next = normalizeTweetCacheEntry(rating, previous);
@@ -184,6 +222,7 @@ class TweetCache {
                 if (next[key] && next[key] !== previous?.[key]) next[key] = copyCacheValue(next[key]);
             }
         } catch (_) { return; }
+        this.recent.delete(id);
         this.entries.set(id, next);
         this.dirty.add(id);
         if ((rating.streaming === false && next.score != null) ||
@@ -193,25 +232,35 @@ class TweetCache {
 
     // Thread traversal never needs a copy of follow-up messages or attachments.
     getTweetData(id) {
-        const entry = this.entries.get(String(id));
+        const entry = this.read(String(id));
         if (!entry) return null;
         const { authorHandle, individualTweetText, individualMediaUrls, threadContext } = entry;
         return copyCacheValue({ authorHandle, individualTweetText, individualMediaUrls, threadContext,
             tweet: entry.tweet || entry.fullContext?.tweet });
     }
 
-    scoreOf(id) { return this.entries.get(String(id))?.score ?? null; }
+    scoreOf(id) { return this.read(String(id))?.score ?? null; }
+    isStreaming(id) { return this.entries.get(String(id))?.streaming === true; }
     has(id) { return this.entries.has(String(id)); }
-    hasCompleteRating(id) { return isCompleteCachedRating(this.entries.get(String(id))); }
+    hasCompleteRating(id) { return isCompleteCachedRating(this.read(String(id))); }
     get size() { return this.entries.size; }
     get cache() { return Object.fromEntries(Array.from(this.entries.keys(), id => [id, this.get(id)])); }
 
-    remove(id) {
-        if (this.entries.delete(id) || this.persistedIds.has(id)) this.dirty.add(id);
+    *exportParts() {
+        let separator = '{';
+        for (const id of this.entries.keys()) {
+            const entry = this.get(id);
+            if (!entry) throw new Error('Unable to read cached tweet ' + id);
+            yield separator + JSON.stringify(id) + ':' + JSON.stringify(entry);
+            separator = ',';
+        }
+        yield separator === '{' ? '{}' : '}';
     }
 
     delete(id) {
-        this.remove(String(id));
+        id = String(id);
+        this.recent.delete(id);
+        if (this.entries.delete(id) || this.persistedIds.has(id)) this.dirty.add(id);
         this.scheduleSave();
     }
 
@@ -219,6 +268,7 @@ class TweetCache {
         for (const id of this.entries.keys()) this.dirty.add(id);
         for (const id of this.persistedIds) this.dirty.add(id);
         this.entries.clear();
+        this.recent.clear();
         this.indexDirty = true;
         this.flush();
     }
@@ -243,6 +293,7 @@ class TweetCache {
                 this.indexDirty = true;
             } else if (!entry && this.persistedIds.delete(id)) this.indexDirty = true;
             this.dirty.delete(id);
+            if (entry) this.touch(id, entry);
         }
         if (this.indexDirty && browserSet(TweetCache.INDEX_KEY, JSON.stringify([...this.persistedIds])) !== false) {
             this.indexDirty = false;

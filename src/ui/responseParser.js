@@ -144,16 +144,6 @@ function extractTweetFilterScore(content) {
 }
 
 /**
- * Extracts follow-up questions from the unified JSON response schema.
- *
- * @param {string} content - Raw model response text.
- * @returns {string[]}
- */
-function extractFollowUpQuestions(content) {
-    return parseTweetFilterResponse(content).questions;
-}
-
-/**
  * Checks whether a parsed tweet-analysis response satisfies the full schema.
  *
  * @param {ReturnType<parseTweetFilterResponse>} parsedResponse

@@ -228,3 +228,41 @@ test('failed index writes retry on an existing entry before legacy cleanup', () 
     assert.equal(storage.has('tweetRatings'), false);
     assert.equal(createCache(storage).cache.scoreOf('1'), 8);
 });
+
+test('eviction bounds resident copies, preserves edits, and exports cold entries', async () => {
+    const h = createCache();
+    const count = h.Cache.RESIDENT_LIMIT * 3;
+    for (let i = 0; i < count; i++) h.cache.set(String(i), { score: i % 11, description: 'tweet ' + i });
+    h.tick();
+    const resident = cache => [...cache.entries.values()].filter(Boolean).length;
+    assert.equal(resident(h.cache), h.Cache.RESIDENT_LIMIT);
+    const { cache } = createCache(h.storage);
+    assert.equal(resident(cache), 0);
+    cache.set('0', { score: 10 });
+    for (let i = 1; i < count; i++) assert.equal(cache.scoreOf(i), i % 11);
+    assert.equal(resident(cache), h.Cache.RESIDENT_LIMIT + 1);
+    const exported = JSON.parse(await new Blob(cache.exportParts()).text());
+    assert.equal(Object.keys(exported).length, count);
+    assert.equal(exported['0'].description, 'tweet 0');
+    assert.equal(exported['0'].score, 10);
+    cache.flush();
+    assert.equal(resident(cache), h.Cache.RESIDENT_LIMIT);
+    cache.delete('1');
+    cache.flush();
+    assert.equal(createCache(h.storage).cache.has('1'), false);
+    cache.clear();
+    assert.equal(createCache(h.storage).cache.size, 0);
+});
+
+test('a failed cold read cannot overwrite a conversation with a partial patch', () => {
+    const h = createCache();
+    h.cache.set('1', { qaConversationHistory: [{ role: 'user', content: 'keep this' }] });
+    const { cache } = createCache(h.storage);
+    const key = h.Cache.ENTRY_PREFIX + '1';
+    const saved = h.storage.get(key);
+    h.storage.delete(key);
+    cache.set('1', { score: 4, streaming: false });
+    assert.equal(h.storage.has(key), false);
+    h.storage.set(key, saved);
+    assert.equal(cache.get('1').qaConversationHistory[0].content[0].text, 'keep this');
+});
